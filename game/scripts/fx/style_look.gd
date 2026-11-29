@@ -146,8 +146,9 @@ func pose(f: BattleSim.Fighter, now: float, dt: float) -> Dictionary:
 			"sniper":
 				if view.attacking(now):
 					# Its hood flares as it takes aim.
-					p.sx = 1.14
-					p.sy = 1.04
+					if not view.modeled:
+						p.sx = 1.14
+						p.sy = 1.04
 			"triple":
 				# A head lit by a knockout blazes; otherwise flames flicker off
 				# its heads in a fight.
@@ -173,8 +174,9 @@ func pose(f: BattleSim.Fighter, now: float, dt: float) -> Dictionary:
 					var t := f.target
 					var gap := float(BattleSim.dist(f, t) - f.attack_range - f.radius - t.radius) / BattleSim.TILE
 					want = high * clampf(gap / 3.0, 0.0, 1.0)
-					p.sx = 0.84
-					p.sy = 1.16
+					if not view.modeled:
+						p.sx = 0.84
+						p.sy = 1.16
 					p.rot = view.move_dir.x * 16.0
 				_high = move_toward(_high, want, dt * high * (6.0 if state == "dive" else 2.5))
 				p.lift = _high

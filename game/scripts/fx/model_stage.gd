@@ -443,10 +443,10 @@ static func dress_toon(skin: ShaderMaterial, faceted := false) -> void:
 	var look: Dictionary = GameData.viewer.get("toon_look", {})
 	var key_dir: Array = look.get("key_dir", [-0.45, 0.72, 0.55])
 	skin.set_shader_parameter("key_dir", Vector3(float(key_dir[0]), float(key_dir[1]), float(key_dir[2])))
-	for key in ["key_color", "shade_color", "rim_color"]:
+	for key in ["key_color", "shade_color", "rim_color", "flash_color"]:
 		if look.has(key):
 			skin.set_shader_parameter(key, Color(String(look[key])))
-	for key in ["band", "soft", "under", "rim", "rim_width", "saturation", "brightness"]:
+	for key in ["band", "soft", "under", "rim", "rim_width", "saturation", "brightness", "flash_edge"]:
 		if look.has(key):
 			skin.set_shader_parameter(key, float(look[key]))
 
@@ -614,7 +614,14 @@ func _pose(m: Model, v: UnitView, now: float, dt: float, ppu: float, right: Vect
 					blends += 1
 				else:
 					cuts += 1
-				m.player.seek(target, true)
+				if dt > 0.0 and blend > 0.0:
+					# As every other frame: a frame back, then the frame run on,
+					# which also starts the fade (seeking straight to the new
+					# point would show the old pose again for a frame).
+					m.player.seek(maxf(0.0, target - dt), false)
+					m.player.advance(dt)
+				else:
+					m.player.seek(target, true)
 			elif dt > 0.0:
 				var back := target - dt
 				if back < 0.0:

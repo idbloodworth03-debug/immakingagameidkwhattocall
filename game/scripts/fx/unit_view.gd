@@ -688,9 +688,12 @@ func time_to_strike(now: float, toward: Vector2) -> float:
 
 
 ## Took a hit from the direction `from_dir` (field space, toward this view).
-func hurt(from_dir: Vector2, strong: bool) -> void:
-	flash = 1.0
+func hurt(from_dir: Vector2, strong: bool, big := false) -> void:
 	var c := "combat"
+	if modeled:
+		_hurt_model(from_dir, strong, big)
+		return
+	flash = 1.0
 	# Several hits at once (a pile-up, a slow frame) add up, but only so far:
 	# never squashed flat or shoved off its spot.
 	squash = minf(squash + Feel.num(c, "hit_squash", 0.2) * (1.5 if strong else 1.0), Feel.num(c, "hit_squash_max", 0.35))
@@ -703,6 +706,43 @@ func hurt(from_dir: Vector2, strong: bool) -> void:
 	_hurt_power = 1.5 if strong else 1.0
 	var away := signf(from_dir.x) if absf(from_dir.x) > 0.1 else (1.0 if randf() < 0.5 else -1.0)
 	_flinch_v += away * Feel.num("acting", "flinch_degrees", 9.0) * 30.0 * _hurt_power
+
+
+## A 3D model's hit: a warm flash graded by the hit's size (never a white
+## cut-out), and a small squash and shove pushed into its springs so they
+## rise over a couple of frames; smaller still while its own swing plays,
+## so its blow stays readable (feel.json combat model_*).
+func _hurt_model(from_dir: Vector2, strong: bool, big: bool) -> void:
+	var c := "combat"
+	var k := Feel.num(c, "model_hurt_share", 0.35)
+	var now := field.now()
+	if attacking(now) and now - attack_at < windup_seconds() + Feel.num(c, "model_own_strike_after_seconds", 0.1):
+		k *= Feel.num(c, "model_hurt_in_strike", 0.25)
+	var peak := Feel.num(c, "model_flash_big", 0.6) if big else Feel.num(c, "model_flash_strong", 0.45) if strong else Feel.num(c, "model_flash", 0.3)
+	flash = maxf(flash, peak)
+	# Kicked at the speed that makes the springs peak at the squash and the
+	# shove asked for.
+	var kick := 1.0 / _spring_peak_per_speed(Feel.num(c, "spring_stiffness", 320.0), Feel.num(c, "spring_damping", 16.0))
+	var size := Feel.num(c, "hit_squash", 0.2) * (1.5 if strong else 1.0) * k
+	squash_v += minf(size, Feel.num(c, "model_hurt_squash_max", 0.1)) * kick
+	if not (look != null and look.kind == "fearless"):
+		var push := Feel.num(c, "hit_knockback_pixels", 7.0) * (1.6 if strong else 1.0) * k
+		knock_v += Vector2(from_dir.x, from_dir.y * 0.6).normalized() * minf(push, Feel.num(c, "model_hurt_knock_max_pixels", 5.0)) * kick
+	trail_hold = Feel.num(c, "health_bar_trail_delay", 0.4)
+	_hurt_at = now
+	_hurt_power = (1.5 if strong else 1.0) * k
+
+
+## How far a spring (x'' = -stiff x - damp x') from rest goes at its
+## furthest for each unit of speed it is kicked at.
+static func _spring_peak_per_speed(stiff: float, damp: float) -> float:
+	var w := sqrt(maxf(stiff, 0.01))
+	var z := damp / (2.0 * w)
+	if z >= 1.0:
+		return 1.0 / (w * exp(1.0))
+	var wd := w * sqrt(1.0 - z * z)
+	var at := atan2(wd, z * w) / wd
+	return exp(-z * w * at) * sin(wd * at) / wd
 
 
 ## The winning herd celebrates (from `at`, a moment apart so they aren't in
@@ -776,7 +816,7 @@ func start_defeat() -> void:
 	if defeat >= 0.0:
 		return
 	defeat = 0.0
-	flash = 1.0
+	flash = Feel.num("combat", "model_flash_knockout", 0.5) if modeled else 1.0
 	defeat_spin = -1.0 if randf() < 0.5 else 1.0
 	# Most poof into a cloud; some bounce off the screen with a comic spin.
 	_defeat_kind = "fling" if randf() < Feel.num("acting", "defeat_fling_chance", 0.3) else "poof"
@@ -1125,14 +1165,15 @@ func animate(dt: float, now: float) -> void:
 	if f != null and f.target != null and f.target.alive:
 		lunge_cap = float(BattleSim.gap(f, f.target)) * field.field_scale() * float(t.lunge_gap_share)
 		_lunge_cap = lunge_cap  # (kept for the strike's end, once the target is down)
-	if lunge_cap < INF and lunge_cap > 0.0:
+	if lunge_cap < INF and lunge_cap > 0.0 and not modeled and anim in ATTACK_ANIMS:
 		# And never into anyone else's body either: at most the room ahead
 		# of its nose (teammates beside it at the same target, a body going
 		# down in the way).
 		lunge_cap = minf(lunge_cap, room_ahead() * field.field_scale())
 	var lunge_px := Vector2.ZERO
-	if anim in ["idle", "fidget", "victory"] and defeat < 0.0:
-		# Breathing: a slow squash and stretch, and a gentle bob.
+	if anim in ["idle", "fidget", "victory"] and defeat < 0.0 and not modeled:
+		# Breathing: a slow squash and stretch, and a gentle bob (a 3D model's
+		# own idle breathes; the bob would stop dead as its swing begins).
 		var b := sin(now * float(t.breathe_speed) * pace + idle_phase)
 		var amount := float(t.breathe_amount)
 		sy += b * amount
@@ -1189,7 +1230,9 @@ func animate(dt: float, now: float) -> void:
 		if steps != _last_step:
 			_last_step = steps
 			_footfall(t)
-	if anim in ATTACK_ANIMS and defeat < 0.0:
+	# A 3D model's own clip carries its wind-up, strike and follow-through:
+	# none of this sprite-era pull, squash, lunge and lean goes on top of it.
+	if anim in ATTACK_ANIMS and defeat < 0.0 and not modeled:
 		var screen_dir := Vector2(attack_dir.x, attack_dir.y * 0.6).normalized()
 		var lunge := float(t.lunge_pixels)
 		if since < windup:
@@ -1323,6 +1366,9 @@ func animate(dt: float, now: float) -> void:
 		lift += Ease.arc(emerge) * float(t.emerge_hop_pixels)
 	var opacity := 1.0
 	var rot := lean + _flinch
+	# (A 3D model tilted in the screen's plane reads as a flat cut-out: of all
+	# this, a model only takes a knockout's spin.)
+	var defeat_rot := 0.0
 	if air and dt > 0.0 and not is_nan(_last_facing):
 		# Banking into turns.
 		var turning := wrapf(facing - _last_facing, -180.0, 180.0) / dt
@@ -1338,12 +1384,14 @@ func animate(dt: float, now: float) -> void:
 			# Bounced off the screen with a comic spin, fading as it goes.
 			lift += 520.0 * d - 120.0 * d * d
 			offset.x += _defeat_side * 260.0 * d
-			rot += defeat_spin * 2.5 * 360.0 * d
+			defeat_rot = defeat_spin * 2.5 * 360.0 * d
+			rot += defeat_rot
 			opacity = 1.0 - clampf((d - 0.65) / 0.35, 0.0, 1.0)
 		else:
 			# A cartoon knockout: hop up, spin, shrink and vanish in a poof.
 			lift += Ease.arc(minf(1.0, d * 1.15)) * float(t.defeat_hop_pixels)
-			rot += defeat_spin * float(t.defeat_spin_turns) * 360.0 * Ease.out_cubic(d)
+			defeat_rot = defeat_spin * float(t.defeat_spin_turns) * 360.0 * Ease.out_cubic(d)
+			rot += defeat_rot
 			var shrink := 1.0 - Ease.in_cubic(d)
 			sx *= shrink
 			sy *= shrink
@@ -1424,7 +1472,7 @@ func animate(dt: float, now: float) -> void:
 		m_offset = offset
 		m_altitude = altitude
 		m_scale = Vector2(maxf(sx, 0.01), maxf(sy, 0.01))
-		m_rot = rot
+		m_rot = defeat_rot
 		m_opacity = opacity
 		m_flash = flash
 		m_gold = float(t.gold_glow) * (0.8 + 0.2 * sin(now * 3.0 + idle_phase)) if golden else 0.0

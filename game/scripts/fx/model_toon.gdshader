@@ -26,6 +26,10 @@ uniform float faceted = 0.0;
 uniform float silhouette = 0.0;     // 1: a solid shape (an animal not found yet)
 uniform vec3 silhouette_color : source_color = vec3(0.1, 0.16, 0.32);
 uniform float flash = 0.0;          // a quick brightening when tapped (or hit)
+// The flash is a warm glow strongest at the silhouette's edge (flash_edge: how much
+// it favours the edge, 0 all over, 1 the edge only), never a flat white cut-out.
+uniform vec3 flash_color : source_color = vec3(1.0, 0.95, 0.82);
+uniform float flash_edge = 0.6;
 // In battle (as model_skin.gdshader): a tint, a dithered fade, a 3-star glow.
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float opacity = 1.0;
@@ -60,7 +64,7 @@ void fragment() {
 	col *= tint;
 	col += gold_color * gold * (0.25 + 0.75 * smoothstep(0.4, 1.0, edge));
 	col = mix(col, silhouette_color, silhouette);
-	col = mix(col, vec3(1.0), flash);
+	col = mix(col, flash_color, flash * (1.0 - flash_edge + flash_edge * smoothstep(0.0, 0.85, edge)));
 	ALBEDO = max(col, vec3(0.0));
 	if (opacity < 0.999) {
 		// A 4x4 ordered dither: fades without leaving the opaque pass.

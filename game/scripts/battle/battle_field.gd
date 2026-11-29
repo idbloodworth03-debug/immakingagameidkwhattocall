@@ -16,8 +16,9 @@ extends Control
 ## A hit shows when it lands, not when the fight deals it: the attacker's
 ## wind-up plays first (and a shot flies) and only then do the flash, the
 ## sparks, the number, the health bar's drop and a defeat show (_impacts).
-## Big hits briefly freeze the fight (hit-stop): the screen asks
-## is_frozen() before stepping the battle. Animals are nudged apart on
+## hit_stop() can freeze the whole fight (the screen asks is_frozen()
+## before stepping the battle), but no hit does any more: with dozens of
+## animals, the whole field stopping for one blow read as a stutter. Animals are nudged apart on
 ## screen so their pictures don't pile up (_spread_views); that never moves
 ## them in the fight. How everything looks and moves comes from
 ## data/feel.json.
@@ -1242,7 +1243,6 @@ func _show(e: Dictionary) -> void:
 				fx.burst("puff", at + along, 3, 130.0, 0.6, 10.0, [dust, Color("#e6d3b0")], -60.0, 2.5)
 			fx.burst("spark", at, 12, 320.0, 0.35, 7.0, [Color("#fff6b0"), Color.WHITE], 0.0, 6.0)
 			shake(Feel.num(a, "clash_shake", 0.55))
-			hit_stop(Feel.num(a, "clash_hitstop_seconds", 0.12))
 			Sound.play("boom", -2.0)
 			_cheer(Vector2(e.x, e.y), 1.0)
 		"alert":
@@ -1730,15 +1730,12 @@ func _defeat_view(v: UnitView) -> void:
 	Sound.play("death", -6.0, 0.15)
 	if not v.swarm:
 		_cheer((v.render_pos()), 0.75)
-	# A pack animal's knockout is small news; anyone else's gets a beat.
-	if not v.swarm:
-		hit_stop(Feel.num("combat", "hitstop_defeat_seconds", 0.07))
 	shake(Feel.num("combat", "shake_defeat", 0.08))
 
 
 ## A hit lands: the target flinches and flashes, sparks fly, its number pops
-## and its bar drops. Big hits (feel.json big_hit_pct) also freeze the
-## fight for a moment and shake it; ordinary ones don't.
+## and its bar drops. Big hits (feel.json big_hit_pct) also shake the
+## field; ordinary ones don't.
 func _land(hit: Dictionary) -> void:
 	var e: Dictionary = hit.e
 	var s := _scale()
@@ -1761,7 +1758,7 @@ func _land(hit: Dictionary) -> void:
 		if attacker != null:
 			target.last_attacker = attacker
 		if target.defeat < 0.0:
-			target.hurt(dir, strong)
+			target.hurt(dir, strong, big)
 		at = target.middle()
 	if bool(e.get("guard", false)) and target != null:
 		# The Elephant took a shot for a teammate: a shield flashes up.
@@ -1788,7 +1785,6 @@ func _land(hit: Dictionary) -> void:
 	fx.number(at + Vector2(0, -10), amount, kind, strong, target.key if target != null else null, quiet or not strong, number_room(attacker))
 	Sound.play("hit", -7.0, 0.2)
 	if big:
-		hit_stop(Feel.num(c, "hitstop_seconds", 0.055))
 		shake(Feel.num(c, "shake_strong_hit", 0.12))
 	if strong and attacker != null:
 		strong_hit.emit(attacker.team)

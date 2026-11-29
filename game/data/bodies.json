@@ -14,7 +14,7 @@
    "reach": 7.0,
    "shooter": true,
    "width": 0.37,
-   "pose_up": 1.152
+   "pose_up": 1.062
   },
   "gray_squirrel": {
    "size": 1.99,
@@ -22,7 +22,7 @@
    "reach": 7.0,
    "shooter": true,
    "width": 0.38,
-   "pose_up": 1.19
+   "pose_up": 1.227
   },
   "red_fox": {
    "size": 1.93,
@@ -30,7 +30,7 @@
    "reach": 0.4,
    "shooter": false,
    "width": 0.3,
-   "pose_up": 1.073
+   "pose_up": 1.162
   },
   "peregrine_falcon": {
    "size": 2.24,
@@ -38,7 +38,7 @@
    "reach": 0.5,
    "shooter": false,
    "width": 0.62,
-   "pose_up": 1.226
+   "pose_up": 1.254
   },
   "wild_boar": {
    "size": 2.17,
@@ -46,7 +46,7 @@
    "reach": 0.35,
    "shooter": false,
    "width": 0.52,
-   "pose_up": 1.26
+   "pose_up": 1.154
   },
   "wolf_pack": {
    "size": 1.86,
@@ -54,7 +54,7 @@
    "reach": 0.4,
    "shooter": false,
    "width": 0.35,
-   "pose_up": 1.074
+   "pose_up": 1.12
   },
   "brown_bear": {
    "size": 2.02,
@@ -62,7 +62,7 @@
    "reach": 0.5,
    "shooter": false,
    "width": 0.78,
-   "pose_up": 1.091
+   "pose_up": 1.113
   },
   "hippopotamus": {
    "size": 2.62,
@@ -70,7 +70,7 @@
    "reach": 0.45,
    "shooter": false,
    "width": 1.0,
-   "pose_up": 1.298
+   "pose_up": 1.204
   },
   "lion": {
    "size": 1.84,
@@ -78,7 +78,7 @@
    "reach": 0.5,
    "shooter": false,
    "width": 0.48,
-   "pose_up": 1.054
+   "pose_up": 1.095
   },
   "tiger": {
    "size": 2.24,
@@ -86,7 +86,7 @@
    "reach": 0.5,
    "shooter": false,
    "width": 0.48,
-   "pose_up": 1.115
+   "pose_up": 1.169
   },
   "asian_elephant": {
    "size": 2.1,
@@ -94,7 +94,7 @@
    "reach": 0.55,
    "shooter": false,
    "width": 1.12,
-   "pose_up": 1.318
+   "pose_up": 1.354
   },
   "red_panda": {
    "size": 1.84,
@@ -102,7 +102,7 @@
    "reach": 0.35,
    "shooter": false,
    "width": 0.33,
-   "pose_up": 1.075
+   "pose_up": 1.131
   },
   "black_rhino": {
    "size": 2.44,
@@ -110,7 +110,7 @@
    "reach": 0.4,
    "shooter": false,
    "width": 0.87,
-   "pose_up": 1.214
+   "pose_up": 1.165
   },
   "california_condor": {
    "size": 2.71,
@@ -126,7 +126,7 @@
    "reach": 7.0,
    "shooter": true,
    "width": 0.39,
-   "pose_up": 1.171
+   "pose_up": 1.155
   },
   "barn_owl": {
    "size": 2.1,
@@ -134,7 +134,7 @@
    "reach": 0.5,
    "shooter": false,
    "width": 0.51,
-   "pose_up": 1.193
+   "pose_up": 1.229
   },
   "king_cobra": {
    "size": 1.98,
@@ -142,7 +142,7 @@
    "reach": 7.0,
    "shooter": true,
    "width": 0.59,
-   "pose_up": 1.056
+   "pose_up": 1.111
   },
   "sumatran_orangutan": {
    "size": 2.3,
@@ -150,7 +150,7 @@
    "reach": 7.0,
    "shooter": true,
    "width": 0.66,
-   "pose_up": 0.936,
+   "pose_up": 0.954,
    "across": true
   },
   "harpy_eagle": {
@@ -159,7 +159,7 @@
    "reach": 0.6,
    "shooter": false,
    "width": 0.71,
-   "pose_up": 1.256
+   "pose_up": 1.221
   },
   "hyacinth_macaw": {
    "size": 2.38,
@@ -175,7 +175,7 @@
    "reach": 7.0,
    "shooter": true,
    "width": 0.43,
-   "pose_up": 1.173
+   "pose_up": 1.143
   },
   "dragon": {
    "size": 2.57,
@@ -183,7 +183,7 @@
    "reach": 0.7,
    "shooter": false,
    "width": 1.93,
-   "pose_up": 1.198
+   "pose_up": 1.204
   },
   "unicorn": {
    "size": 2.08,
@@ -191,7 +191,7 @@
    "reach": 7.0,
    "shooter": true,
    "width": 0.48,
-   "pose_up": 1.025
+   "pose_up": 1.055
   },
   "snapping_turtle": {
    "size": 2.67,
@@ -199,7 +199,7 @@
    "reach": 0.5,
    "shooter": false,
    "width": 1.05,
-   "pose_up": 1.292
+   "pose_up": 1.137
   },
   "honey_badger": {
    "size": 2.39,
@@ -207,7 +207,7 @@
    "reach": 0.35,
    "shooter": false,
    "width": 0.47,
-   "pose_up": 1.164
+   "pose_up": 1.151
   },
   "harbor_seal": {
    "size": 2.3,
@@ -215,7 +215,7 @@
    "reach": 0.4,
    "shooter": false,
    "width": 0.52,
-   "pose_up": 1.249
+   "pose_up": 1.161
   },
   "giant_panda": {
    "size": 2.07,
@@ -223,7 +223,7 @@
    "reach": 0.4,
    "shooter": false,
    "width": 0.77,
-   "pose_up": 1.146
+   "pose_up": 1.1
   },
   "mountain_gorilla": {
    "size": 2.33,
@@ -231,7 +231,7 @@
    "reach": 0.55,
    "shooter": false,
    "width": 0.67,
-   "pose_up": 0.995,
+   "pose_up": 0.993,
    "across": true
   },
   "komodo_dragon": {
@@ -240,7 +240,7 @@
    "reach": 0.45,
    "shooter": false,
    "width": 0.65,
-   "pose_up": 1.178
+   "pose_up": 1.074
   },
   "sunda_pangolin": {
    "size": 2.65,
@@ -256,7 +256,7 @@
    "reach": 0.4,
    "shooter": false,
    "width": 0.57,
-   "pose_up": 1.311
+   "pose_up": 1.318
   },
   "pygmy_three_toed_sloth": {
    "size": 1.85,
@@ -264,7 +264,7 @@
    "reach": 0.45,
    "shooter": false,
    "width": 1.04,
-   "pose_up": 1.099
+   "pose_up": 1.113
   },
   "yeti": {
    "size": 2.28,
@@ -272,7 +272,7 @@
    "reach": 0.55,
    "shooter": false,
    "width": 0.87,
-   "pose_up": 0.831,
+   "pose_up": 0.818,
    "across": true
   },
   "cerberus": {
@@ -281,7 +281,7 @@
    "reach": 0.55,
    "shooter": false,
    "width": 0.96,
-   "pose_up": 1.229
+   "pose_up": 1.168
   },
   "kraken": {
    "size": 2.56,

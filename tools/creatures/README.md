@@ -247,6 +247,12 @@ The engine adds what makes motion look alive, all from `strikes.json`:
 * **Feet on the ground**: where a pose would sink the feet, the body is
   lifted.
 
+A style (or an animal's or body plan's version of one) can carry its own
+`overlap`, `springs` or `aim`, laid over the top-level one, or its own
+`asym` in place of it (the bite's shorter leads, so the head isn't carried onto its target
+early; a small animal's slower `ramp`, so its wind-up doesn't lurch; the
+dive's stiffer wing springs, so the wings flare on the hit).
+
 `spacing.py` measures how a clip moves frame to frame as a fight shows it
 (its fastest frame against its average, how long nothing moves, how far
 the striking part jumps in a frame, how long the blow is seen landing,

@@ -801,6 +801,40 @@ second attack and Stun wind-up), every one passing the standard. Still to
 do: the sprite sheets (the fallback, not in the web build) show the old
 attacks until they are rendered again.
 
+### Attacks that move well (November 2026)
+
+Reading was not enough: in a fight the attacks still looked cheap. Played
+frame by frame at the game's speed, a clip lurched (one or two frames
+carried the whole blow between still stretches), the whole body arrived at
+once, paws swelled to a balloon, and on top of the model's own swing the
+game still pulled, stretched and tilted the picture as if it were a flat
+sprite, then turned it white and froze the field for each hit.
+
+What the attacks do now, and are checked for (`tools/creatures/spacing.py`
+measures every clip a frame at a time; strikes.json "standard"):
+
+* **Smooth curves between the keys** that never overshoot a pose, and
+  keys spaced like a real swing: a wind-up, a moving hold (coiled), a
+  breakdown on the arc, the strike, a follow-through close to it, a
+  settle that eases out. No frame carries more than about three times the
+  clip's average motion; almost no frame is still; the striking part
+  never jumps more than half the animal's shoulder height in a frame, and
+  it is seen at the contact for at least two frames.
+* **The body leads and the limbs follow**: hips, then chest, neck, head,
+  then the arm, the paw last (strikes.json "overlap"); tails, ears,
+  trunks and wings ride on springs and swing on after the body stops.
+* **The head keeps looking at the target** while the body twists, and the
+  two sides are a touch out of step, so nothing moves like a mirror.
+* **Nothing swells more than 1.3 times**, and a squash never squashes the
+  head; feet stay on the ground unless the animal leaves it on purpose.
+* **Clips are kept at 60 keys a second**, the rate the game shows them.
+* **A 3D animal is never also moved as a flat picture**: its own clip
+  carries its swing. A hit gives it a warm glow strongest at its outline
+  and a small squash (never a white cut-out), and nothing freezes the
+  field for a hit. Each blow lands as one solid toy impact picture (claws,
+  jaws, a starburst and dust, a twinkle, a splat) that is gone in about
+  150 ms, so the swing reads through it.
+
 ## What's next for the art
 
 1. **Play with the 20 animals and react:** which ones don't look right, which

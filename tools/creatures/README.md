@@ -182,10 +182,14 @@ The packs' clips are reference only: watched frame by frame and measured,
 nothing of theirs is in ours. What the good ones share:
 
 * **The wind-up goes the other way first, with the whole body**: it rears
-  or pulls back, the head and the striking limb with it, and holds for a
-  beat.
-* **The strike takes a frame or two** and carries the whole body through
-  where it stood: low and long where the wind-up was tall and gathered.
+  or pulls back, the head and the striking limb with it, and keeps
+  gathering through the beat before the blow (it never freezes).
+* **The strike is fast but seen**: in the packs it takes 5-12 frames at
+  60 a second (83 ms and more), the limb on an arc, never a jump of half
+  the body in one frame, and it carries the whole body through where it
+  stood: low and long where the wind-up was tall and gathered.
+* **Something is always moving**: the packs' clips are nearly still for
+  0-8% of their frames (ours were for 11-58%, stopping dead at every key).
 * **Loose parts trail and overshoot**: the tail flips up after the body
   has stopped, ears lay back and spring up.
 * **From above, sideways and turning motion shows; motion toward the
@@ -202,9 +206,14 @@ is arrived at:
 
 Moments are shares of the clip, or the clip's hit moment plus or minus one
 (`motion.HIT_AT`, unchanged: the game lands its hits on it, and a clip's
-length is unchanged too). `out` brakes into a pose (a wind-up settling),
-`in` speeds into it (a blow landing at full speed), `linear` creeps (the
-held beat: "coiled" is the wind-up a little further).
+length is unchanged too). Each channel runs on a smooth curve through its
+keys: its speed carries on through a key and it only slows to a stop where
+it turns round (the wound-up extreme, the blow's furthest), so the body
+never stops dead at every pose. A key may say otherwise: `flow` keeps its
+speed through and may overshoot (a whip, a settle), `stop` comes to rest
+on it, `hold` stays on the pose before until its moment, `linear` is a
+straight line into it (the old `in`, `out` and `inout` mean the default,
+`smooth`).
 
 A pose is turns in radians on top of the animal's stance: of the whole
 body (`rear` nose-up on the hind feet, `dip` nose-down on the front feet,
@@ -215,10 +224,33 @@ body, `bones` {bone: [x, y, z]}, and shorthands for `legs`, `wings`,
 blow, a hood spread wide, a short toy arm stretched so it shows) and
 `shift` slides one along itself (a head thrust out on its neck): these
 are new with the key poses, and go through the bake (`export_gltf.bake`),
-the pack converter and the game as bone sizes and positions. `lag` lets a
-tail or the ears run a little behind the body, `wobble` springs them to a
-stop after the hit, `shiver` trembles them through the held beat (a
-rattling tail). A `stance` is the pose the clip starts and ends in where
+the pack converter and the game as bone sizes and positions; no bone grows
+or shrinks past `limits` `swell_max` (softly), and the head keeps its shape
+through the body's squash and stretch. `shiver` trembles a part through
+the held beat (a rattling tail).
+
+The engine adds what makes motion look alive, all from `strikes.json`:
+
+* **Overlap** (`overlap`): each part of the body has its own timing - the
+  hips lead by a few frames (as a fight shows them), then the chest, the
+  shoulder, the forearm, and the paw lands last, exactly on the hit; on
+  the way back the body stops first and the ends catch up.
+* **Springs** (`springs`): the tail, the ears, a trunk and a wing's outer
+  half hang on what they grow from and follow their keys through a damped
+  spring, so they drag behind a move, swing past and settle after the body
+  has stopped.
+* **Aim** (`aim`): the head and neck turn back against the body's pitch
+  and turn, so the face stays on the target as the body rears (from behind
+  it would otherwise tip up toward the camera).
+* **No twins** (`asym`): the side that doesn't lead runs a frame late and
+  does a little less.
+* **Feet on the ground**: where a pose would sink the feet, the body is
+  lifted.
+
+`spacing.py` measures how a clip moves frame to frame as a fight shows it
+(its fastest frame against its average, how long nothing moves, how far
+the striking part jumps in a frame, how long the blow is seen landing,
+how far bones swell) against `standard`. A `stance` is the pose the clip starts and ends in where
 that isn't the rest pose (the Squirrel sits up to throw, as it idles).
 `bodies` holds a body plan's own version of a style (a snake's spit) and
 `animals` an animal's own changes on top.
@@ -233,8 +265,8 @@ end back by at most `back_tiles`. A clip that asks for more has its own
 steps forward and its bones' slides scaled down to fit; a lunge (`fill`)
 has them let out instead, as far as the reach allows, so a low-slung
 animal lunges as far as a tall one. Where a pose still passes the mark (a
-long arm, a head bowing), the body is held there as if it met a wall while
-the pose carries on. Write poses whose limbs reach only a little past the
+long arm, a head bowing), the body eases to a stop there, as if leaning
+into a wall, while the pose carries on. Write poses whose limbs reach only a little past the
 nose and put the lunge in `move`: the rule then fits the same style to
 every animal's reach. (It reads `bodies.json` and the battle models'
 scale, so an animal whose reach or size changes wants its clips built

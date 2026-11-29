@@ -186,50 +186,6 @@ def _mirrored(channels):
     return out
 
 
-def _lags(spec):
-    """How far behind the body each loose bone runs, as a share of the
-    clip. "tail", "ears", "trunk" and "wings" name their bones (each tail
-    bone a little further behind than the one before: a whip)."""
-    out = {}
-    for name, lag in spec.get("lag", {}).items():
-        if name == "tail":
-            for i, bone in enumerate(("tail1", "tail2", "tail3")):
-                out[bone] = lag * (i + 1)
-        elif name == "trunk":
-            for i, bone in enumerate(("trunk1", "trunk2", "trunk3")):
-                out[bone] = lag * (i + 1)
-        elif name == "ears":
-            out["ear.L"] = out["ear.R"] = lag
-        elif name == "wings":
-            for side in ("L", "R"):
-                for i, part in enumerate(("wing_upper", "wing_lower", "wing_hand")):
-                    out[f"{part}.{side}"] = lag * i
-        else:
-            out[name] = lag
-    return out
-
-
-def _wobbles(spec):
-    """Loose bones springing to a stop after the hit: {bone: (axis, size
-    in radians, swings, how fast it dies)}."""
-    out = {}
-    for name, w in spec.get("wobble", {}).items():
-        w = list(w)
-        axis = w.pop(0) if isinstance(w[0], str) else "x"
-        size, swings, die = (w + [2.0, 3.0])[:3]
-        if name == "tail":
-            for i, bone in enumerate(("tail1", "tail2", "tail3")):
-                out[bone] = (axis, size * (0.6 + 0.3 * i), swings, die, 0.25 * i)
-        elif name == "trunk":
-            for i, bone in enumerate(("trunk1", "trunk2", "trunk3")):
-                out[bone] = (axis, size * (0.6 + 0.3 * i), swings, die, 0.25 * i)
-        elif name == "ears":
-            out["ear.L"] = out["ear.R"] = (axis, size, swings, die, 0.0)
-        else:
-            out[name] = (axis, size, swings, die, 0.0)
-    return out
-
-
 def _shivers(spec):
     """Loose bones trembling through the wind-up's held beat (a rattling
     tail, a wiggling rump): {bone: (axis, size in radians, shakes)}."""
@@ -246,78 +202,363 @@ def _shivers(spec):
     return out
 
 
+# --- Curves through the keys ----------------------------------------------------
+# A channel moves on a smooth curve through its keys (a cubic Hermite curve):
+# its speed carries on through a key instead of stopping there, and it only
+# comes to rest where it turns round (an extreme: wound right up, struck
+# right through) or where a key says so. That is what keeps an attack alive
+# between its poses: the old way eased into and out of every key on its own,
+# so every part of the body stopped dead at every key, all at once.
+
+# A key's third element: how the curve passes through it. "smooth" (the
+# default): never overshooting between keys, easing in and out where the
+# channel turns round; "flow": keeps its speed through, overshooting if the
+# neighbours ask for it (a whip, a settle); "stop": comes to rest on it;
+# "hold": the curve stays on the key before and only reaches this one at its
+# moment (a jump); "linear": a straight line into it. The old names ("in",
+# "out", "inout", ...) mean "smooth".
+MODES = ("smooth", "flow", "stop", "hold", "linear")
+
+
+def _mode(name):
+    return name if name in MODES else "smooth"
+
+
+class Curve:
+    """One channel's curve through (time, value) keys, 0-1 of the clip."""
+
+    def __init__(self, times, values, modes):
+        self.t = list(times)
+        self.v = list(values)
+        self.mode = list(modes)
+        n = len(self.t)
+        slope = [(self.v[i + 1] - self.v[i]) / max(self.t[i + 1] - self.t[i], 1e-9) for i in range(n - 1)]
+        m = [0.0] * n
+        for i in range(1, n - 1):
+            mode = self.mode[i]
+            if mode in ("stop", "hold") or self.mode[i + 1] == "hold":
+                continue
+            h0, h1 = self.t[i] - self.t[i - 1], self.t[i + 1] - self.t[i]
+            d0, d1 = slope[i - 1], slope[i]
+            if mode == "flow":
+                m[i] = (d0 * h1 + d1 * h0) / max(h0 + h1, 1e-9)
+            elif d0 * d1 > 0.0:
+                # Monotone (as PCHIP): a weighted harmonic mean of the two
+                # slopes, so the curve never overshoots either key.
+                w1, w2 = 2.0 * h1 + h0, h1 + 2.0 * h0
+                m[i] = (w1 + w2) / (w1 / d0 + w2 / d1)
+        # (The first and last keys are the rest pose: it leaves and comes back
+        # to it at rest.)
+        self.m = m
+
+    def __call__(self, t):
+        ts = self.t
+        if t <= ts[0]:
+            return self.v[0]
+        if t >= ts[-1]:
+            return self.v[-1]
+        i = 0
+        while t > ts[i + 1]:
+            i += 1
+        t0, t1 = ts[i], ts[i + 1]
+        h = max(t1 - t0, 1e-9)
+        u = (t - t0) / h
+        v0, v1 = self.v[i], self.v[i + 1]
+        mode = self.mode[i + 1]
+        if mode == "hold":
+            return v0
+        if mode == "linear":
+            return v0 + (v1 - v0) * u
+        u2, u3 = u * u, u * u * u
+        return ((2 * u3 - 3 * u2 + 1) * v0 + (u3 - 2 * u2 + u) * h * self.m[i]
+                + (-2 * u3 + 3 * u2) * v1 + (u3 - u2) * h * self.m[i + 1])
+
+
+# --- Overlap: the body leads, the ends follow ----------------------------------
+# Each part of the body has its own timing (strikes.json "overlap": a style's
+# own on top of the shared one): a group "leads" by so many frames as the
+# fight shows them (60 a second at feel.json choreography fight_speed), so the
+# hips start a move and stop first, the chest a beat later, the shoulder,
+# then the forearm, and the paw lands last - exactly on the hit. Through a
+# window that is 0 at both ends, so the whole body still leaves rest and
+# comes back to it together.
+
+GROUPS = ("core", "chest", "neck", "head", "upper", "lower", "foot")
+
+
+def _group(bone):
+    """Which overlap group a bone is in (None: a loose part on a spring)."""
+    if bone in ("root", "hips"):
+        return "core"
+    if bone == "chest":
+        return "chest"
+    if bone.startswith("neck"):
+        return "neck"
+    if bone in ("head", "jaw"):
+        return "head"
+    if bone.startswith(("tail", "ear.", "trunk")):
+        return None
+    if "_upper" in bone or bone.startswith("leg."):
+        return "upper"
+    if "_lower" in bone:
+        return "lower"
+    if "_foot" in bone or "_hand" in bone:
+        return "foot"
+    return "core"
+
+
+def _channel_group(channel):
+    if channel[0] in ("body", "move"):
+        return "core"
+    return _group(channel[1])
+
+
+def _fight_speed():
+    try:
+        feel = json.load(open(os.path.join(GAME, "data", "feel.json")))
+        return float(feel["choreography"]["fight_speed"])
+    except (OSError, KeyError, ValueError):
+        return 1.0
+
+
+FIGHT_SPEED = _fight_speed()
+
+
+def _smoothstep(x):
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3.0 - 2.0 * x)
+
+
+# --- Springs: loose parts drag, overshoot and settle ----------------------------
+# A tail, the ears, a trunk and a wing's outer half aren't keyed into place:
+# each hangs on the part it grows from and follows its own keys through a
+# damped spring (strikes.json "springs": {chain: [how fast it swings back, in
+# swings a second of the clip; how damped, 1 = no overshoot; how much of the
+# body's own motion it feels, 0-1]}), so it drags behind a move, swings past
+# and settles - and keeps moving after the body has stopped. It is back on
+# its keys by the end of the clip.
+
+CHAINS = {"tail": ("tail1", "tail2", "tail3"), "ears": ("ear.L", "ear.R"), "trunk": ("trunk1", "trunk2", "trunk3"),
+          "wings": ("wing_lower.L", "wing_hand.L", "wing_lower.R", "wing_hand.R")}
+STEPS = 600
+
+
+def _chain_of(bone):
+    for name, bones in CHAINS.items():
+        if bone in bones:
+            return name
+    return None
+
+
 class Clip:
     """One animal's attack, ready to sample."""
 
-    def __init__(self, c, style, hit):
+    def __init__(self, c, style, hit, seconds=0.625):
         spec = spec_of(c, style)
         self.spec = spec
         self.hit = hit
+        self.seconds = float(seconds)
         poses = dict(spec.get("poses", {}))
         poses.setdefault("rest", {})
         mirror = bool(spec.get("mirror"))
+        self.mirror = mirror
         self.stance = _channels(spec.get("stance", {}), poses)
         if mirror:
             self.stance = _mirrored(self.stance)
-        self.keys = []
+        keys = []
         for key in spec["keys"]:
             when, name = key[0], key[1]
-            ease = key[2] if len(key) > 2 else "inout"
+            mode = _mode(key[2] if len(key) > 2 else "smooth")
             channels = _channels(poses[name], poses)
-            self.keys.append((_when(when, hit), _mirrored(channels) if mirror else channels, ease))
-        self.keys.sort(key=lambda k: k[0])
-        self.lags = _lags(spec)
-        self.wobbles = _wobbles(spec)
+            keys.append((_when(when, hit), _mirrored(channels) if mirror else channels, mode))
+        keys.sort(key=lambda k: k[0])
+        self.keys = keys
+        self.all = set(self.stance)
+        for _, channels, _ in keys:
+            self.all.update(channels)
+        self.curves = {ch: Curve([k[0] for k in keys], [k[1].get(ch, 0.0) for k in keys], [k[2] for k in keys])
+                       for ch in self.all}
         self.shivers = _shivers(spec)
-        # The held beat: from the first pose reached to the hit.
-        self.beat = self.keys[1][0] if len(self.keys) > 1 else 0.0
         if mirror:
             flip = lambda bone: bone[:-2] + (".R" if bone.endswith(".L") else ".L") if bone[-2:] in (".L", ".R") else bone
-            self.lags = {flip(b): v for b, v in self.lags.items()}
-            self.wobbles = {flip(b): v for b, v in self.wobbles.items()}
             self.shivers = {flip(b): v for b, v in self.shivers.items()}
+        # The held beat: from the first pose reached to the hit.
+        self.beat = keys[1][0] if len(keys) > 1 else 0.0
+        # How far ahead each group runs, in shares of the clip.
+        frame = FIGHT_SPEED / 60.0 / max(self.seconds, 1e-6)
+        overlap = _merge(DATA.get("overlap", {}), spec.get("overlap", {}))
+        self.leads = {g: float(overlap.get("lead", {}).get(g, 0.0)) * frame for g in GROUPS}
+        self.ramp = [float(x) for x in overlap.get("ramp", [0.15, 0.2])]
+        # The side that doesn't lead runs a little late and does a little less.
+        asym = spec.get("asym", DATA.get("asym", [0.0, 1.0]))
+        self.lagging_side = ".R" if mirror else ".L"
+        self.asym_lag = float(asym[0]) * frame
+        self.asym_k = float(asym[1])
+        # The head and neck keep the face on the target as the body tips.
+        aim = _merge(DATA.get("aim", {}), spec.get("aim", {}))
+        self.aim = {"head": float(aim.get("head", 0.0)), "neck": float(aim.get("neck", 0.0))}
+        limits = _merge(DATA.get("limits", {}), spec.get("limits", {}))
+        self.swell_max = float(limits.get("swell_max", 10.0))
+        self.springs = _merge(DATA.get("springs", {}), spec.get("springs", {}))
+        self._sprung = None
+        self.c = c
         self.gain = 1.0
-        self.all = set(self.stance)
-        for _, channels, _ in self.keys:
-            self.all.update(channels)
+
+    # -- timing --
+
+    def window(self, t):
+        rin, rout = self.ramp
+        return _smoothstep(t / max(rin, 1e-6)) * _smoothstep((1.0 - t) / max(rout, 1e-6))
+
+    def when(self, channel, t):
+        """The moment of the clip a channel shows at the clip's moment t."""
+        group = _channel_group(channel)
+        lead = self.leads.get(group, 0.0) if group else 0.0
+        if channel[0] in ("rot", "scale", "shift") and channel[1].endswith(self.lagging_side):
+            lead -= self.asym_lag
+        if lead:
+            t = t + lead * self.window(t)
+        return min(max(t, 0.0), 1.0)
 
     def value(self, channel, t):
-        keys = self.keys
-        if t <= keys[0][0]:
-            return keys[0][1].get(channel, 0.0)
-        for (t0, a, _), (t1, b, ease) in zip(keys, keys[1:]):
-            if t <= t1:
-                u = _ease(ease, (t - t0) / max(t1 - t0, 1e-9))
-                v0, v1 = a.get(channel, 0.0), b.get(channel, 0.0)
-                return v0 + (v1 - v0) * u
-        return keys[-1][1].get(channel, 0.0)
+        v = self.curves[channel](self.when(channel, t)) if channel in self.curves else 0.0
+        if channel[0] in ("rot", "scale", "shift") and channel[1].endswith(self.lagging_side):
+            v *= self.asym_k
+        return v
+
+    # -- springs --
+
+    def _sprung_parts(self):
+        """The loose parts' values on the springs, precomputed over the clip:
+        {channel: [value at i / STEPS]}."""
+        if self._sprung is not None:
+            return self._sprung
+        self._sprung = {}
+        c = self.c
+        known = {b.name: b for b in c.bones}
+        rests = _rests(c)
+        loose = [ch for ch in self.all | {("rot", b, a) for b in known for a in "xz" if _chain_of(b)}
+                 if ch[0] == "rot" and _chain_of(ch[1]) and ch[1] in known]
+        if not loose:
+            return self._sprung
+        ts = [i / STEPS for i in range(STEPS + 1)]
+        dt = self.seconds / STEPS
+        body_axes = {"pitch": np.array([1.0, 0.0, 0.0]), "roll": np.array([0.0, 1.0, 0.0]), "turn": np.array([0.0, 0.0, 1.0])}
+
+        def ancestors(bone):
+            out = []
+            p = known[bone].parent
+            while p:
+                out.append(p)
+                p = known[p].parent if p in known else None
+            return out
+
+        for ch in sorted(loose):
+            bone, axis = ch[1], ch[2]
+            chain = _chain_of(bone)
+            freq, damping, drag = (list(self.springs.get(chain, [4.0, 0.5, 1.0])) + [1.0])[:3]
+            if bone.endswith(self.lagging_side):
+                freq *= 0.92
+            w = math.tau * float(freq) * self.seconds  # (per unit of clip time)
+            axis_vec = rests[bone][0][:3, "xyz".index(axis)]
+            # How the parts it hangs from turn it, about its own axis.
+            parents = []
+            for p in ancestors(bone):
+                if p not in rests:
+                    continue
+                for a in "xyz":
+                    k = float(rests[p][0][:3, "xyz".index(a)] @ axis_vec)
+                    if abs(k) > 0.05 and ("rot", p, a) in self.all:
+                        parents.append((("rot", p, a), k))
+            body = [(name, float(vec @ axis_vec)) for name, vec in body_axes.items()]
+
+            def parent_angle(t):
+                total = 0.0
+                for pch, k in parents:
+                    total += k * (self.stance.get(pch, 0.0) + self.value(pch, t))
+                if any(abs(k) > 0.05 for _, k in body):
+                    get = lambda n: self.stance.get(("body", n), 0.0) + (self.value(("body", n), t) if ("body", n) in self.curves else 0.0)
+                    pitch = get("rear") - get("dip") + get("pitch")
+                    for name, k in body:
+                        total += k * (pitch if name == "pitch" else get(name))
+                return total
+
+            # Its own keys come at its parent's timing (the group of the part
+            # it hangs from).
+            def own(t):
+                if ch not in self.curves:
+                    return 0.0
+                return self.curves[ch](self.when(("rot", known[bone].parent or "hips", axis), t))
+
+            angles = [parent_angle(t) for t in ts]
+            targets = [float(drag) * a + own(t) for a, t in zip(angles, ts)]
+            x, v = targets[0], 0.0
+            values = []
+            for i, t in enumerate(ts):
+                values.append(x - float(drag) * angles[i])
+                # (semi-implicit Euler in clip time, finely stepped)
+                acc = w * w * (targets[i] - x) - 2.0 * float(damping) * w * v
+                v += acc / STEPS
+                x += v / STEPS
+            # Back on its keys by the end of the clip.
+            rout = self.ramp[1]
+            for i, t in enumerate(ts):
+                k = _smoothstep((t - (1.0 - rout)) / max(rout, 1e-6))
+                values[i] = values[i] * (1.0 - k) + own(t) * k
+            self._sprung[ch] = values
+            self.all.add(ch)
+        return self._sprung
+
+    def _spring(self, channel, t):
+        values = self._sprung_parts().get(channel)
+        if values is None:
+            return None
+        x = min(max(t, 0.0), 1.0) * STEPS
+        i = min(int(x), STEPS - 1)
+        u = x - i
+        return values[i] * (1.0 - u) + values[i + 1] * u
+
+    # -- the pose --
 
     def sample(self, t):
         """{channel: value} at a moment of the clip (0-1), the stance
         included."""
+        sprung = self._sprung_parts()
         out = {}
         for channel in self.all:
-            when = t
-            bone = channel[1] if channel[0] in ("rot", "scale", "shift") else None
-            lag = self.lags.get(bone, 0.0) if bone else 0.0
-            if lag:
-                # Trailing behind, and caught up by the end of the clip.
-                when = max(0.0, t - lag * min(1.0, (1.0 - t) / 0.12))
-            v = self.value(channel, when)
+            s = self._spring(channel, t) if channel in sprung else None
+            v = s if s is not None else self.value(channel, t)
             if self.gain != 1.0 and ((channel == ("move", "y") and v > 0.0) or (channel[0] == "shift" and self.gain < 1.0)):
                 # (The reach rule: its own travel forward, drawn in or let out.)
                 v *= self.gain
             out[channel] = self.stance.get(channel, 0.0) + v
+        # The head and neck turn back against the body's pitch and turn, so
+        # the face stays on the target (aim).
+        if any(self.aim.values()):
+            body = lambda n: out.get(("body", n), 0.0)
+            pitch = body("rear") - body("dip") + body("pitch")
+            turn = body("turn")
+            rests = _rests(self.c)
+            for bone, k in self.aim.items():
+                if not k or bone not in rests:
+                    continue
+                m = rests[bone][0][:3, :3]
+                back = -k * (np.array([1.0, 0.0, 0.0]) * pitch + np.array([0.0, 0.0, 1.0]) * turn)
+                local = m.T @ back
+                for i, a in enumerate("xyz"):
+                    if abs(local[i]) > 1e-6:
+                        out[("rot", bone, a)] = out.get(("rot", bone, a), 0.0) + float(local[i])
+        # Swelling and shrinking only so far, softly (limits swell_max).
+        if self.swell_max < 9.0:
+            top = math.log(self.swell_max)
+            for channel in list(out):
+                if channel[0] == "scale":
+                    f = max(1.0 + out[channel], 1e-3)
+                    out[channel] = math.exp(top * math.tanh(math.log(f) / top)) - 1.0
         if self.shivers and self.beat * 0.5 < t < self.hit:
             u = (t - self.beat * 0.5) / max(1e-6, self.hit - self.beat * 0.5)
             for bone, (axis, size, shakes, late) in self.shivers.items():
                 bump = size * math.sin(math.tau * (u * shakes - late)) * math.sin(math.pi * u) ** 0.6
-                out[("rot", bone, axis)] = out.get(("rot", bone, axis), 0.0) + bump
-        if t > self.hit:
-            u = (t - self.hit) / max(1e-6, 1.0 - self.hit)
-            for bone, (axis, size, swings, die, late) in self.wobbles.items():
-                phase = max(0.0, u * swings - late)
-                bump = size * math.sin(math.tau * phase) * math.exp(-die * u) * (1.0 - u)
                 out[("rot", bone, axis)] = out.get(("rot", bone, axis), 0.0) + bump
         return out
 
@@ -364,36 +605,58 @@ class Clip:
         """How far to slide the body in a pose so that its front is no
         further forward than the rule allows at this moment (its mark at
         the hit, easing out to its furthest just after), nor its back end
-        further back: like meeting a wall, it stops there and the rest of
-        the pose carries on."""
+        further back: like leaning into a wall, it eases to a stop there
+        (softly: the slide grows smoothly as the mark nears, so it adds no
+        jolt) and the rest of the pose carries on."""
         front0, back0, at_hit, most, backward = self._keep
         front, back = _ends(c, p)
-        mark = at_hit + (most - at_hit) * min(1.0, max(0.0, (t - self.hit) / 0.05))
-        slide = 0.0
-        if front - front0 > mark:
-            slide -= front - front0 - mark
-        if back0 - back > backward:
-            slide += back0 - back - backward
+        mark = at_hit + (most - at_hit) * _smoothstep((t - self.hit) / 0.05)
+        x = front - front0
+        slide = _soft_min(x, mark, 0.1 * max(abs(mark), 1e-4)) - x
+        y = back0 - back
+        slide += y - _soft_min(y, backward, 0.1 * max(abs(backward), 1e-4))
         return slide
+
+
+def _soft_min(x, mark, width):
+    """x, but never past mark: the same far below it, easing onto it as it
+    nears (smooth all the way, unlike min())."""
+    z = (mark - x) / width
+    if z > 30.0:
+        return x
+    return mark - width * math.log1p(math.exp(z))
 
 
 _CLIPS = {}
 
 
-def clip(c, style, hit):
-    key = (c.name, style, hit, id(DATA))
+def clip(c, style, hit, seconds=None):
+    if seconds is None:
+        seconds = _seconds_of(None, style)
+    key = (c.name, style, hit, seconds, id(DATA))
     if key not in _CLIPS:
-        _CLIPS[key] = Clip(c, style, hit)
+        _CLIPS[key] = Clip(c, style, hit, seconds)
     return _CLIPS[key]
+
+
+def _seconds_of(motion, style):
+    """How long a style's clip lasts (motion.py ANIMATIONS): the special's
+    own, or an attack's."""
+    if motion is None:
+        import motion as motion_module
+        motion = motion_module
+    frames, fps = motion.ANIMATIONS["special" if style == "special" else "attack"][1:3]
+    return frames / float(fps)
 
 
 def play(motion, c, style, t):
     """The pose of an animal's attack of a style at t (0-1): a motion.Pose
-    with the bones' turns, the body's move and turn, and (new with these
-    attacks) bones' sizes ("scale") and slides ("shift"). Its body never
-    travels further than its reach allows (the reach rule, below)."""
+    with the bones' turns, the body's move and turn, and bones' sizes
+    ("scale") and slides ("shift"). Its body never travels further than its
+    reach allows (the reach rule, below), and its feet never sink into the
+    ground: where a pose would take them under it, the body is lifted."""
     hit = motion.HIT_AT.get(style, 0.45)
-    cl = clip(c, style, hit)
+    cl = clip(c, style, hit, _seconds_of(motion, style))
     # (The rule first: it settles how far the clip's own steps go.)
     keep = cl.keep(motion, c)
     p = _pose(motion, c, cl.sample(t))
@@ -401,7 +664,22 @@ def play(motion, c, style, t):
         slide = cl.held(c, p, t)
         if abs(slide) > 1e-9:
             p.move(y=slide)
+    if c.motion.get("body") not in ("bird", "winged"):
+        if not hasattr(cl, "floor"):
+            cl.floor = _lowest(c, _pose(motion, c, cl.sample(0.0)))
+        low = _lowest(c, p)
+        if low < cl.floor - 1e-6:
+            p.move(z=cl.floor - low)
     return p
+
+
+def _lowest(c, p):
+    """How low its feet reach in a pose (the lowest end of a foot or lower
+    leg, in the rig's space)."""
+    joints = joints_of(c, p)
+    feet = [end[2] for bone, ends in joints.items() if "_foot" in bone or "_lower" in bone or bone.startswith("leg.")
+            for end in ends]
+    return min(feet) if feet else 0.0
 
 
 def _pose(motion, c, values):
@@ -457,6 +735,16 @@ def _pose(motion, c, values):
         wide = 1.0 / math.sqrt(max(0.2, tall * long))
         k = 1.0 + swell
         scale["root"] = (wide * k, long * k, tall * k)
+        if "head" in known:
+            # The head keeps its own shape (and its eyes theirs): it takes
+            # the squash and stretch back off, about its own axes.
+            m = _rests(c)["head"][0][:3, :3]
+            body = (wide, long, tall)
+            head = []
+            for i in range(3):
+                along = int(np.argmax(np.abs(m[:, i])))
+                head.append(1.0 / max(body[along], 1e-3))
+            scale["head"] = tuple(head)
     for channel, v in values.items():
         if channel[0] == "scale" and channel[1] in known:
             cur = scale.setdefault(channel[1], [1.0, 1.0, 1.0])

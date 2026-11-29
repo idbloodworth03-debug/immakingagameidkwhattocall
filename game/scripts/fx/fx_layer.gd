@@ -1,15 +1,18 @@
 class_name FxLayer
 extends ParticleLayer
-## Everything drawn over the animals: particles (sparks, stars, puffs,
-## sparkles, confetti, coins), short effects (claw slashes, bites, rings,
+## Everything drawn over the animals: the toy impact pictures where blows
+## land (art/fx/, feel.json "impacts"), particles (sparks, stars, puffs,
+## sparkles, confetti, coins), short effects (abilities' blasts, rings,
 ## tool blasts, words), bouncy damage numbers, chunky health bars and thrown
-## projectiles with trails. Drawn in one pass for speed. How many particles
-## and how big things are comes from data/feel.json ("combat", "effects").
+## projectiles with trails. Drawn in one pass for speed: the impact pictures
+## one texture after another (each kind batches into one draw), the health
+## bars from boxes made once. How many particles and how big things are
+## comes from data/feel.json ("combat", "effects", "impacts").
 ##
 ## Ground effects (rings on the ground, dust, an area that lasts) are drawn
 ## by the field under the animals through draw_ground().
 ##
-## Big fights stay readable (feel.json "crowd"): only so many hit sparks and
+## Big fights stay readable (feel.json "crowd"): only so many hit impacts and
 ## damage numbers at once, the biggest hits first, and fewer particles each
 ## once the field is crowded.
 
@@ -17,15 +20,27 @@ var field: BattleField
 var effects: Array = []
 var numbers: Array = []
 var projectiles: Array = []
+## Impact pictures showing now (impact()), oldest first.
+var impacts: Array = []
 ## A crowded fight (see the field): simpler effects.
 var crowded := false
-## Hit-spark bursts on screen now: {"amount", "until"}.
+## Hits showing an impact now (allow_sparks): {"amount", "until"}.
 var _sparks: Array = []
 ## Damage numbers go on top of the particles (which draw as a child).
 var _over: Node2D
-## Health bar pieces, made once per color and size (a big fight draws
-## dozens of bars every frame).
+## Health bar pieces, made once per color, opacity and size (a big fight
+## draws dozens of bars every frame), by a number key (_box).
 var _boxes := {}
+
+## The impact pictures (art/fx/impact_<cell>.png, tools/make_fx_art.py), in
+## the order they're drawn: dust puffs behind the rest.
+const IMPACT_CELLS := ["puff", "pow", "claw", "bite", "splat", "twinkle"]
+static var _impact_textures := {}
+
+## The health bar's pieces (_box) and their colors.
+enum Bar { EDGE, BACK, TRAIL, OWN, ENEMY, GLOSS }
+const BAR_BACK := Color(0.12, 0.14, 0.2)
+const BAR_TRAIL := Color("#fff1c2")
 
 
 func _init(owner_field: BattleField) -> void:
@@ -45,6 +60,15 @@ func _process_fx(dt: float) -> void:
 	for fx in effects:
 		fx.age += dt
 	effects = effects.filter(func(fx): return fx.age < fx.life)
+	for im in impacts:
+		# Shown on the frame it's made at its first size (its contact
+		# frame), then moved along.
+		if im.fresh:
+			im.fresh = false
+		else:
+			im.age += dt
+	if not impacts.is_empty():
+		impacts = impacts.filter(func(im): return im.age < im.life)
 	var had_numbers := not numbers.is_empty()
 	for n in numbers:
 		n.age += dt
@@ -61,6 +85,88 @@ func effect(kind: String, at: Vector2, radius: float, color: Color, life: float,
 		"text": text, "dir": Vector2.UP, "seed": randi(), "ground": ground}
 	effects.append(fx)
 	return fx
+
+
+## Frames of screen time (at 60 a second, at the fights' speed) as the
+## field's seconds, which run fight_speed times as fast.
+static func frames(count: float) -> float:
+	return count / 60.0 * BattleField.fight_speed()
+
+
+## An impact picture where a blow lands (feel.json "impacts"): `cell`
+## (art/fx/impact_<cell>.png) `size` pixels across at `at`, showing from
+## this frame (or `delay` frames later), mirrored if `flip`, turned a
+## little at random. A "puff" fades slower and drifts `drift` pixels as it
+## goes. At most max_on_screen at once (max_when_crowded when crowded): the
+## oldest goes first.
+func impact(cell: String, at: Vector2, size: float, flip := false, delay := 0.0, drift := Vector2.ZERO) -> Dictionary:
+	var c := "impacts"
+	var puff := cell == "puff"
+	var item := {"cell": cell, "at": at, "size": size, "flip": flip, "drift": drift, "fresh": true, "age": -frames(delay),
+		"turn": deg_to_rad(randf_range(-1.0, 1.0) * Feel.num(c, "turn_degrees", 14.0)),
+		"pop": frames(Feel.num(c, "pop_frames", 2.0)), "hold": frames(Feel.num(c, "hold_frames", 2.0)),
+		"fade": frames(Feel.num(c, "puff_fade_frames" if puff else "fade_frames", 9.0 if puff else 5.0))}
+	item.life = float(item.pop) + float(item.hold) + float(item.fade)
+	var most := Feel.count(c, "max_when_crowded" if crowded else "max_on_screen", 14 if crowded else 24)
+	while impacts.size() >= maxi(1, most):
+		impacts.pop_front()
+	impacts.append(item)
+	return item
+
+
+## How an impact picture looks now: (its scale, its opacity). It pops
+## through pop_scales over its pop time (the first on its contact frame, the
+## last as the hold starts), holds, then over its fade shrinks to
+## fade_scale as it fades (already a step down on the fade's first frame,
+## a step from gone on its last), staying nearly solid while it shrinks and
+## going see-through only once it's small.
+static func impact_look(im: Dictionary) -> Vector2:
+	var age := float(im.age)
+	var pop := maxf(0.001, float(im.pop))
+	var hold := float(im.hold)
+	var keys: Array = GameData.feel.get("impacts", {}).get("pop_scales", [0.7, 1.12, 1.0])
+	if age < 0.0 or keys.is_empty():
+		return Vector2.ZERO
+	if age < pop and keys.size() > 1:
+		var u := age / pop * float(keys.size() - 1)
+		var i := mini(int(u), keys.size() - 2)
+		return Vector2(lerpf(float(keys[i]), float(keys[i + 1]), u - i), 1.0)
+	var settled := float(keys[-1])
+	if age < pop + hold:
+		return Vector2(settled, 1.0)
+	var step := frames(1.0)
+	var fade := clampf((age - pop - hold + step) / (maxf(0.001, float(im.fade)) + step), 0.0, 1.0)
+	return Vector2(lerpf(settled, settled * Feel.num("impacts", "fade_scale", 0.55), fade), 1.0 - fade * fade)
+
+
+static func impact_texture(cell: String) -> Texture2D:
+	if not _impact_textures.has(cell):
+		var path := "res://art/fx/impact_%s.png" % cell
+		_impact_textures[cell] = load(path) if ResourceLoader.exists(path) else null
+	return _impact_textures[cell]
+
+
+## The impacts showing, in the order they're drawn: all of one picture,
+## then the next (IMPACT_CELLS), so each picture is one batch.
+func impact_order() -> Array:
+	var order := impacts.filter(func(im): return float(im.age) >= 0.0)
+	order.sort_custom(func(a, b):
+		var ka := IMPACT_CELLS.find(a.cell)
+		var kb := IMPACT_CELLS.find(b.cell)
+		return ka < kb if ka != kb else float(a.age) > float(b.age))
+	return order
+
+
+## How many texture batches drawing the impacts now takes (a change of
+## picture starts a new one).
+func impact_batches() -> int:
+	var batches := 0
+	var last := ""
+	for im in impact_order():
+		if String(im.cell) != last:
+			batches += 1
+			last = String(im.cell)
+	return batches
 
 
 ## A number popping up off a hit. `kind`: "hurt_enemy", "hurt_own" or "heal".
@@ -160,6 +266,7 @@ func _draw() -> void:
 	for fx in effects:
 		if not fx.ground:
 			_draw_effect(self, fx)
+	_draw_impacts()
 	for pr in projectiles:
 		_draw_projectile(pr)
 	_draw_bars()
@@ -172,23 +279,43 @@ func draw_ground(canvas: CanvasItem) -> void:
 			_draw_effect(canvas, fx)
 
 
+## The impact pictures, each kind in one go (impact_order), each popping,
+## holding and fading (impact_look), turned and mirrored as it was made.
+func _draw_impacts() -> void:
+	if impacts.is_empty():
+		return
+	for im in impact_order():
+		var texture := impact_texture(String(im.cell))
+		var look := impact_look(im)
+		if texture == null or look.x <= 0.0 or look.y <= 0.0:
+			continue
+		var side := float(im.size) * look.x
+		var at: Vector2 = im.at + (im.drift as Vector2) * Ease.out_cubic(clampf(float(im.age) / maxf(0.001, float(im.life)), 0.0, 1.0))
+		draw_set_transform(at, float(im.turn), Vector2(-1.0 if im.flip else 1.0, 1.0))
+		draw_texture_rect(texture, Rect2(Vector2(-side, -side) / 2.0, Vector2(side, side)), false, Color(1, 1, 1, look.y))
+	draw_set_transform(Vector2.ZERO)
+
+
 func _draw_number(n: Dictionary) -> void:
+	var c := "combat"
 	var t: float = n.age / n.life
-	var size := float(Feel.count("combat", "number_big_size" if n.big else "number_size", 30 if n.big else 22))
+	var size := float(Feel.count(c, "number_big_size" if n.big else "number_size", 22 if n.big else 18))
 	# Pop in big, settle, then float up and fade.
 	var grow: float = Ease.out_back(minf(1.0, t * 5.0), 3.0)
-	# Never bigger than the animal that struck: no taller, no wider.
+	# Never bigger than the animal that struck (no taller, no wider), but
+	# never too small to read either.
 	var room: Vector2 = n.get("room", Vector2.ZERO)
 	if room != Vector2.ZERO:
 		size = minf(size, room.y)
 		var wide := UIKit.DISPLAY_FONT.get_string_size(String(n.text), HORIZONTAL_ALIGNMENT_LEFT, -1, int(size)).x
 		if wide > room.x and wide > 0.0:
 			size *= room.x / wide
+	size = maxf(size, Feel.num(c, "number_min_size", 14.0))
 	var font_size := int(size * lerpf(0.4, 1.0, grow))
-	var rise := Ease.out_cubic(t) * Feel.num("combat", "number_rise_pixels", 38.0)
+	var rise := Ease.out_cubic(t) * Feel.num(c, "number_rise_pixels", 38.0)
 	var at: Vector2 = n.at + Vector2(float(n.drift) * t, -rise)
 	var alpha := 1.0 - Ease.in_cubic(maxf(0.0, (t - 0.55) / 0.45))
-	_draw_text(_over, at, n.text, font_size, Color(n.color, alpha), maxi(3, font_size / 4))
+	_draw_text(_over, at, n.text, font_size, Color(n.color, alpha), maxi(4, roundi(font_size * Feel.num(c, "number_outline_share", 0.3))), 1.0)
 
 
 func _draw_bars() -> void:
@@ -221,18 +348,17 @@ func _draw_bars() -> void:
 			var tall := roundf(maxf(h, width * h_share))
 			var top: Vector2 = view.position + view.head() + Vector2(0, -6.0 - tall)
 			var rect := Rect2(top - Vector2(width / 2.0, tall / 2.0), Vector2(width, tall))
-			var team_color := BattleField.team_color(view.team)
 			var radius := int(tall / 2.0)
-			draw_style_box(_box(Color(UIKit.INK, a), radius + 2), rect.grow(2.0))
-			draw_style_box(_box(Color(0.12, 0.14, 0.2, a), radius), rect)
+			draw_style_box(_box(Bar.EDGE, a, radius + 2), rect.grow(2.0))
+			draw_style_box(_box(Bar.BACK, a, radius), rect)
 			var trail := Rect2(rect.position, Vector2(width * clampf(view.bar_trail, 0.0, 1.0), tall))
 			if trail.size.x > 1.0:
-				draw_style_box(_box(Color("#fff1c2", a), radius), trail)
+				draw_style_box(_box(Bar.TRAIL, a, radius), trail)
 			var fill := Rect2(rect.position, Vector2(width * clampf(view.bar_shown, 0.0, 1.0), tall))
 			if fill.size.x > 1.0:
-				draw_style_box(_box(Color(team_color, a), radius), fill)
+				draw_style_box(_box(Bar.OWN if view.team == 0 else Bar.ENEMY, a, radius), fill)
 				var gloss := Rect2(fill.position + Vector2(1, 1), Vector2(maxf(fill.size.x - 2, 0.0), tall * 0.38))
-				draw_style_box(_box(Color(1, 1, 1, 0.35 * a), radius), gloss)
+				draw_style_box(_box(Bar.GLOSS, a, radius), gloss)
 			if view.stars > 1 and view.shows_stars():
 				stars_at.append([top + Vector2(0, -tall - 1.0), view.stars, 5.5])
 		elif view.stars > 1 and view.shows_stars():
@@ -251,14 +377,31 @@ func _draw_bars() -> void:
 			UIStyle.draw_particle(self, "star", s[0] + Vector2((i - (count - 1) / 2.0) * gap, 0), float(s[2]), Color("#ffe14d"))
 
 
-## A rounded box for a health bar, reused (its opacity rounded a little so
-## a fading bar doesn't make a new one every frame).
-func _box(color: Color, radius: int) -> StyleBoxFlat:
-	color.a = snappedf(color.a, 0.05)
-	var key := "%s/%d" % [color.to_html(), radius]
-	if not _boxes.has(key):
-		_boxes[key] = UIKit.box(color, radius)
-	return _boxes[key]
+## A rounded box for a health bar's `piece` (Bar) at opacity `alpha`,
+## reused: its opacity rounded to a twentieth so a fading bar doesn't make a
+## new one every frame, and found by a number made from the piece, that
+## step and the radius (no text to build or compare for each box drawn).
+func _box(piece: Bar, alpha: float, radius: int) -> StyleBoxFlat:
+	var step := clampi(roundi(alpha * 20.0), 0, 20)
+	var key := (int(piece) * 32 + step) * 1024 + clampi(radius, 0, 1023)
+	var box: StyleBoxFlat = _boxes.get(key)
+	if box == null:
+		var a := step / 20.0
+		var color: Color
+		match piece:
+			Bar.EDGE:
+				color = Color(UIKit.INK, a)
+			Bar.BACK:
+				color = Color(BAR_BACK, a)
+			Bar.TRAIL:
+				color = Color(BAR_TRAIL, a)
+			Bar.OWN, Bar.ENEMY:
+				color = Color(BattleField.team_color(0 if piece == Bar.OWN else 1), a)
+			_:
+				color = Color(1, 1, 1, 0.35 * a)
+		box = UIKit.box(color, radius)
+		_boxes[key] = box
+	return box
 
 
 func _draw_projectile(pr: Dictionary) -> void:
@@ -279,12 +422,9 @@ func _draw_projectile(pr: Dictionary) -> void:
 	var team := int(pr.get("team", -1))
 	if team >= 0:
 		_team_trail(pr, look, to, t, BattleField.team_color(team))
+	# (Where it lands, its hit shows the thrown thing's impact: battle_field.gd
+	# _land, feel.json "impacts".)
 	ShotLooks.draw(self, look, pr.from, to, t, pr.trail, field.field_scale(), time)
-	if t >= 0.97 and not pr.get("burst", false):
-		pr.burst = true
-		var color := Color(String(look.get("burst_color", "#fff6b0")))
-		var second := BattleField.team_color(team).lightened(0.25) if team >= 0 else Color.WHITE
-		burst(String(look.get("burst", "spark")), to, 5, 200.0, 0.25, 6.0, [color, second], 0.0, 6.0)
 
 
 ## Who's shooting at whom: a streak in the shooter's team color (blue yours,
@@ -351,18 +491,6 @@ static func _draw_effect(canvas: CanvasItem, fx: Dictionary) -> void:
 		"text":
 			var grow := Ease.out_back(minf(1.0, t * 4.0), 2.5)
 			_draw_text(canvas, p + Vector2(0, -26 - 30 * Ease.out_cubic(t)), fx.text, int(22 * lerpf(0.5, 1.0, grow)), Color(color, 1.0 - Ease.in_cubic(t)), 4)
-		"sweep":
-			# One wide swipe: an arc from the first target round to the second.
-			var a: float = fx.get("a_ang", 0.0)
-			var b: float = fx.get("b_ang", 0.0)
-			var span := wrapf(b - a, -PI, PI)
-			var reach := Ease.out_cubic(clampf(t * 2.5, 0.0, 1.0))
-			var fade := 1.0 - Ease.in_cubic(t)
-			var from := a - span * 0.15
-			var to := from + (span * 1.3) * reach
-			canvas.draw_arc(p, r, minf(from, to), maxf(from, to), 18, Color(UIKit.INK, 0.45 * fade), 14.0)
-			canvas.draw_arc(p, r, minf(from, to), maxf(from, to), 18, Color(color, 0.95 * fade), 8.0)
-			canvas.draw_arc(p, r * 0.86, minf(from, to), maxf(from, to), 18, Color(color, 0.95 * fade), 4.0)
 		"cone":
 			# A spray fanning out toward its target.
 			var ang: float = fx.dir.angle()
@@ -641,27 +769,6 @@ static func _draw_effect(canvas: CanvasItem, fx: Dictionary) -> void:
 				arc.append(p + Vector2(cos(u), sin(u)) * r * grow * 0.82)
 			canvas.draw_colored_polygon(arc, Color(color, 0.35 * fade))
 			canvas.draw_arc(p, r * grow, ang - 1.1, ang + 1.1, 14, Color(color.lightened(0.4), 0.95 * fade), 4.0)
-		"slash":
-			# Three claw marks raking across the target.
-			var d: Vector2 = fx.dir
-			var across := Vector2(-d.y, d.x)
-			var reach := Ease.out_cubic(clampf(t * 2.2, 0.0, 1.0))
-			for i in 3:
-				var offset := across * (float(i) - 1.0) * r * 0.32
-				var a := p + offset - d * r * 0.6 + across * r * 0.25
-				var b := p + offset + d * r * 0.6 - across * r * 0.25
-				var tip := a.lerp(b, reach)
-				canvas.draw_line(a, tip, Color(UIKit.INK, 0.55 * (1.0 - t)), 7.0)
-				canvas.draw_line(a, tip, Color(color, 1.0 - t), 3.5)
-		"chomp":
-			# Two jaws snapping shut on the target.
-			var gap := (1.0 - Ease.out_back(clampf(t * 2.5, 0.0, 1.0))) * r * 0.5
-			var ang: float = fx.dir.angle()
-			var col := Color(color, 1.0 - t * t)
-			canvas.draw_arc(p - Vector2.from_angle(ang + PI / 2) * gap, r, ang + PI * 0.15, ang + PI * 0.85, 12, Color(UIKit.INK, col.a * 0.5), 6.0)
-			canvas.draw_arc(p + Vector2.from_angle(ang + PI / 2) * gap, r, ang - PI * 0.85, ang - PI * 0.15, 12, Color(UIKit.INK, col.a * 0.5), 6.0)
-			canvas.draw_arc(p - Vector2.from_angle(ang + PI / 2) * gap, r, ang + PI * 0.15, ang + PI * 0.85, 12, col, 3.5)
-			canvas.draw_arc(p + Vector2.from_angle(ang + PI / 2) * gap, r, ang - PI * 0.85, ang - PI * 0.15, 12, col, 3.5)
 		"dust":
 			# Puffs of dust bursting out from the impact.
 			var rng := RandomNumberGenerator.new()
@@ -801,12 +908,16 @@ static func _bit(canvas: CanvasItem, kind: String, at: Vector2, size: float, ang
 		_:
 			canvas.draw_line(at, at + Vector2.from_angle(ang) * size * 1.6, Color(core, alpha), maxf(1.5, size * 0.35))
 
-static func _draw_text(canvas: CanvasItem, center: Vector2, text: String, font_size: int, color: Color, outline := 4) -> void:
+## Outlined words centered on `center`: an ink outline `outline` pixels
+## thick and a drop shadow under it (`shadow`: how dark, 1 solid and
+## further down).
+static func _draw_text(canvas: CanvasItem, center: Vector2, text: String, font_size: int, color: Color, outline := 4, shadow := 0.5) -> void:
 	if font_size < 6:
 		return
 	var font := UIKit.DISPLAY_FONT
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var baseline := center + Vector2(-width / 2.0, font_size * 0.36)
-	canvas.draw_string_outline(font, baseline + Vector2(0, 2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline + 2, Color(UIKit.INK, color.a * 0.5))
+	var drop := maxf(2.0, outline * 0.5) if shadow >= 1.0 else 2.0
+	canvas.draw_string_outline(font, baseline + Vector2(0, drop), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline + 2, Color(UIKit.INK, color.a * shadow))
 	canvas.draw_string_outline(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline, Color(UIKit.INK, color.a))
 	canvas.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)

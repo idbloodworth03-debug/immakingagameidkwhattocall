@@ -206,6 +206,68 @@ SFX = {
 }
 
 
+# --- Hits, by attack style (feel.json "impacts" sounds) -------------------------
+# Each makes its own noise (own seed), so adding or changing one never changes
+# the noise in any other sound or in the music.
+
+def _hiss(seed, seconds, bright, dark):
+    """Noise between two one-pole filters: `bright` and `dark` as lowpass()'s
+    amount (0 lets everything through, near 1 keeps only the lows)."""
+    raw = np.random.default_rng(seed).uniform(-1, 1, int(seconds * RATE))
+    return lowpass(raw, bright) - lowpass(raw, dark)
+
+
+def hit_claw():
+    """Claws raking: a sharp tick on contact and a bright swish scraping off
+    it, over a small thump."""
+    total = 0.16
+    tick = envelope(tone(3400, 0.025, "sine", 2300), attack=0.0004, decay=0.005)
+    t = t_axis(0.12)
+    swish = _hiss(11, 0.12, 0.05, 0.55) * np.clip(t / 0.012, 0, 1) * np.exp(-t / 0.035)
+    body = envelope(tone(240, 0.07, "sine", 130), attack=0.001, decay=0.022)
+    return mix(at(tick, 0.0, total), at(1.3 * swish, 0.004, total), at(0.55 * body, 0.0, total))
+
+
+def hit_bite():
+    """Jaws snapping shut: two quick clicks of teeth, a crunch and a short
+    knock."""
+    total = 0.15
+    click = lambda f: envelope(tone(f, 0.018, "square", f * 0.75), attack=0.0003, decay=0.0035)
+    crunch = envelope(_hiss(12, 0.05, 0.25, 0.8), attack=0.001, decay=0.012)
+    knock_ = mix(envelope(tone(640, 0.08, "sine", 520), attack=0.0008, decay=0.018), 0.3 * envelope(tone(1700, 0.05), attack=0.0005, decay=0.006))
+    low = envelope(tone(170, 0.08, "sine", 105), attack=0.001, decay=0.024)
+    return mix(at(click(2300), 0.0, total), at(0.8 * click(1750), 0.017, total), at(0.9 * crunch, 0.003, total),
+               at(0.8 * knock_, 0.0, total), at(0.5 * low, 0.0, total))
+
+
+def hit_heavy():
+    """A heavy blow: a deep thump with a bright crack on top and a wooden
+    knock, so it reads on a phone speaker too."""
+    total = 0.3
+    thump = envelope(tone(115, 0.28, "sine", 42), attack=0.0015, decay=0.07)
+    crack = envelope(_hiss(13, 0.05, 0.15, 0.7), attack=0.0005, decay=0.01)
+    knock_ = mix(envelope(tone(330, 0.12, "sine", 280), attack=0.001, decay=0.03), 0.35 * envelope(tone(900, 0.06), attack=0.0006, decay=0.01))
+    return mix(at(thump, 0.0, total), at(1.6 * crack, 0.0, total), at(1.2 * knock_, 0.0, total))
+
+
+def hit_pop():
+    """A plain hit, a thrown thing landing, a splat: a round pop with a click."""
+    total = 0.14
+    pop_ = envelope(tone(260, 0.07, "sine", 700), attack=0.001, decay=0.022)
+    click = envelope(tone(2600, 0.015, "sine"), attack=0.0003, decay=0.004)
+    low = envelope(tone(150, 0.09, "sine", 75), attack=0.001, decay=0.028)
+    puff = envelope(_hiss(14, 0.04, 0.3, 0.85), attack=0.001, decay=0.012)
+    return mix(at(0.8 * pop_, 0.0, total), at(0.5 * click, 0.0, total), at(0.7 * low, 0.0, total), at(0.5 * puff, 0.002, total))
+
+
+SFX.update({
+    "hit_claw": hit_claw,
+    "hit_bite": hit_bite,
+    "hit_heavy": hit_heavy,
+    "hit_pop": hit_pop,
+})
+
+
 # --- Music --------------------------------------------------------------------
 
 def render_part(events, total, shape, volume, decay=None, release=0.03):

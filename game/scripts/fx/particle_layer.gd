@@ -121,19 +121,6 @@ func burst(kind: String, at: Vector2, count: int, speed: float, life: float, siz
 			colors[i % colors.size()], gravity, drag, randf_range(-8.0, 8.0))
 
 
-func burst_hit(at: Vector2, strong: bool, dir: Vector2) -> void:
-	var e := "effects"
-	var count := _thin(Feel.count(e, "strong_hit_sparks" if strong else "hit_sparks", 8 if strong else 5))
-	for i in count:
-		var ang := dir.angle() + randf_range(-1.1, 1.1)
-		var speed := randf_range(140.0, 300.0) * (1.3 if strong else 1.0)
-		particle("spark", at, Vector2.from_angle(ang) * speed, randf_range(0.14, 0.24), randf_range(5.0, 9.0),
-			Color("#fff6b0") if i % 2 == 0 else Color.WHITE, 0.0, 6.0)
-	particle("puff", at, Vector2.ZERO, 0.12, 8.0 if strong else 5.0, Color(1, 1, 1, 0.8), 0.0, 0.0)
-	if strong:
-		burst("star", at, 3, 160.0, 0.45, 7.0, [Color("#ffe14d"), Color.WHITE], 380.0, 1.5, 90.0)
-
-
 func _thin(count: int) -> int:
 	return count if density >= 1.0 else maxi(1, roundi(count * density))
 

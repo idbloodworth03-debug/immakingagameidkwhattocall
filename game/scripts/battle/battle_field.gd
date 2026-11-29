@@ -15,7 +15,8 @@ extends Control
 ##
 ## A hit shows when it lands, not when the fight deals it: the attacker's
 ## wind-up plays first (and a shot flies) and only then do the flash, the
-## sparks, the number, the health bar's drop and a defeat show (_impacts).
+## impact picture (feel.json "impacts"), the number, the health bar's drop
+## and a defeat show (_impacts).
 ## hit_stop() can freeze the whole fight (the screen asks is_frozen()
 ## before stepping the battle), but no hit does any more: with dozens of
 ## animals, the whole field stopping for one blow read as a stutter. Animals are nudged apart on
@@ -93,7 +94,12 @@ var _time := 0.0
 var _focus := {}
 var _freeze := 0.0
 var _freeze_ready := 0.0
+## Shakes (shake()): every which way (_trauma), and along a heavy blow
+## (_blow, along _blow_dir on the screen, _blow_age seconds ago).
 var _trauma := 0.0
+var _blow := 0.0
+var _blow_dir := Vector2.ZERO
+var _blow_age := 0.0
 ## Hits on their way: {"at": when they land, "e": the fight's event,
 ## "target", "attacker": views, "after": events that land with them}.
 var _impacts: Array = []
@@ -716,9 +722,40 @@ func hit_stop(seconds: float) -> void:
 	_freeze_ready = Feel.num("crowd", "hitstop_cooldown_when_crowded", 2.0) if fx.crowded else Feel.num("combat", "hitstop_cooldown", 0.9)
 
 
-## Shakes the field; `amount` from 0 to 1 (bigger shakes stack).
-func shake(amount: float) -> void:
-	_trauma = clampf(_trauma + amount, 0.0, 1.0)
+## Shakes the field; `amount` from 0 to 1 (bigger shakes stack). `along`:
+## a heavy blow's direction on the screen: the field kicks along it and
+## back, at least combat shake_min_pixels (otherwise it shakes every which
+## way, and only once that's at least shake_min_pixels).
+func shake(amount: float, along := Vector2.ZERO) -> void:
+	if amount <= 0.0:
+		return
+	if along.length() > 0.001:
+		_blow = clampf(_blow + amount, 0.0, 1.0)
+		_blow_dir = along.normalized()
+		_blow_age = 0.0
+	else:
+		_trauma = clampf(_trauma + amount, 0.0, 1.0)
+
+
+## Where the field is pushed by its shakes this frame (pixels): straight-line
+## in their strength (combat shake_pixels for a strength of 1).
+func _shake_offset(delta: float) -> Vector2:
+	var c := "combat"
+	var fade := delta / maxf(0.05, Feel.num(c, "shake_seconds", 0.3))
+	var px := Feel.num(c, "shake_pixels", 10.0)
+	var least := Feel.num(c, "shake_min_pixels", 1.0)
+	var offset := Vector2.ZERO
+	_trauma = maxf(0.0, _trauma - fade)
+	var wild := px * _trauma
+	if wild >= least:
+		offset += Vector2(randf_range(-wild, wild), randf_range(-wild, wild))
+	if _blow > 0.0:
+		_blow_age += delta
+		var along := maxf(least, px * _blow) * cos(TAU * Feel.num(c, "shake_hz", 16.0) * _blow_age)
+		var across := maxf(least, px * _blow) * Feel.num(c, "shake_across", 0.25) * randf_range(-1.0, 1.0)
+		offset += _blow_dir * along + _blow_dir.orthogonal() * across
+		_blow = maxf(0.0, _blow - fade)
+	return offset
 
 
 ## An ice blast on the ground at `ground` (screen pixels), `reach` pixels
@@ -847,9 +884,7 @@ func _process(delta: float) -> void:
 	var focus := _focus_amount(delta)
 	dt *= lerpf(1.0, slow, focus)
 	_time += dt
-	_trauma = maxf(0.0, _trauma - delta / maxf(0.05, Feel.num("combat", "shake_seconds", 0.3)))
-	var strength := Feel.num("combat", "shake_pixels", 8.0) * _trauma * _trauma
-	var shake_offset := Vector2(randf_range(-strength, strength), randf_range(-strength, strength)) if strength > 0.1 else Vector2.ZERO
+	var shake_offset := _shake_offset(delta)
 	var zoom := 1.0
 	var pan := Vector2.ZERO
 	if focus > 0.0 and is_instance_valid(_focus.get("view")):
@@ -1290,12 +1325,8 @@ func _show_style(e: Dictionary) -> void:
 	var at := v.middle() if v != null else to_screen(e.x, e.y)
 	match e.type:
 		"cleave":
-			var a := to_screen(e.ax, e.ay) + Vector2(0, -14)
-			var b := to_screen(e.bx, e.by) + Vector2(0, -14)
-			var sweep := fx.effect("sweep", at, maxf(at.distance_to(a), at.distance_to(b)) * 1.05, Color.WHITE, Feel.num("styles", "sweep_seconds", 0.3))
-			sweep.a_ang = (a - at).angle()
-			sweep.b_ang = (b - at).angle()
-			_blast("wind", (a + b) / 2.0, 700 * s, false, (b - a).normalized(), false)
+			# One swing through both: each blow lands with its own claw
+			# impact (_land), so the swing itself shows; just its whoosh here.
 			Sound.play("whoosh", -8.0, 0.1)
 		"pound":
 			# The Yeti's ground pound: a layered ice blast (fx_layer "ice_blast":
@@ -1310,21 +1341,15 @@ func _show_style(e: Dictionary) -> void:
 			shake(Feel.num("styles", "pound_shake", 0.18))
 			Sound.play("boom", -6.0, 0.1)
 		"reflect":
+			# The bite flung back off its thick hide: a starburst on the biter,
+			# on its side toward the hide.
 			var source := view_for_uid(int(e.to))
 			var to := source.middle() if source != null else to_screen(e.x, e.y)
-			var hide := Color(String(looks.get("hide", "#c9c3bd")))
-			# A ripple across its thick hide, and the bite flung back as a spray
-			# of sparks at the attacker.
-			fx.effect("ring", at, 900 * s, hide.lightened(0.2), 0.35)
-			fx.effect("ring", at, 600 * s, Color.WHITE, 0.25)
-			_blast("light", at, 650 * s, false, Vector2.UP, false)
 			var dir := (to - at).normalized()
-			for i in 8:
-				fx.particle("spark", at, dir.rotated(randf_range(-0.5, 0.5)) * randf_range(320.0, 520.0), 0.32, 8.0, Color.WHITE if i % 2 == 0 else hide.lightened(0.3), 0.0, 3.0)
-			fx.effect("flash", to, 260 * s, Color(1, 1, 1, 0.7), 0.18)
 			if source != null:
 				source.hurt(dir, false)
-				fx.number(to + Vector2(0, -10), int(e.amount), "hurt_own" if source.team == 0 else "hurt_enemy", false, source.key,
+				fx.impact("pow", impact_spot(source, v, to), impact_size(source, Feel.num("impacts", "size_share", 0.45)), randf() < 0.5)
+				fx.number(number_spot(source, to), int(e.amount), "hurt_own" if source.team == 0 else "hurt_enemy", false, source.key,
 					not _strong_on(source, int(e.amount)), number_room(v))
 		"shell":
 			if e.on:
@@ -1339,7 +1364,7 @@ func _show_style(e: Dictionary) -> void:
 				Sound.play("heal", -6.0)
 		"heal":
 			if v != null and int(e.amount) > 0:
-				fx.number(at + Vector2(0, -16), int(e.amount), "heal", false, v.key, not _strong_on(v, int(e.amount)), number_room(v))
+				fx.number(number_spot(v, at), int(e.amount), "heal", false, v.key, not _strong_on(v, int(e.amount)), number_room(v))
 				fx.burst_heal(at)
 		"rhino_charge":
 			var dust := Color(String(looks.get("charge_dust", "#c9b08a")))
@@ -1352,27 +1377,19 @@ func _show_style(e: Dictionary) -> void:
 			fx.effect("dust", to_screen(e.x, e.y), 700 * s, Color(String(looks.get("charge_dust", "#c9b08a"))), 0.45, "", true)
 			_blast("earth", to_screen(e.x, e.y), 900 * s, true)
 		"slam":
-			# A huge first hit: the Boar's head-on slam, the Tiger's pounce.
+			# A huge first hit (the Boar's head-on slam, the Tiger's pounce):
+			# the blow lands big, with its own impact (_land); dust kicked up
+			# round the one it hit, and a shake along the blow.
 			var target := view_for_uid(int(e.to))
 			var hit_at := target.middle() if target != null else to_screen(e.x, e.y)
-			if String(e.kind) == "stalk":
-				var claws := fx.effect("slash", hit_at, 900 * s, Color(String(looks.get("pounce", "#ff9a2e"))), 0.4)
-				claws.dir = (hit_at - at).normalized()
-			else:
-				fx.effect("dust", to_screen(e.x, e.y), 1100 * s, Color(String(looks.get("charge_dust", "#c9b08a"))), 0.55, "", true)
-			fx.effect("flash", hit_at, 380 * s, Color(1, 1, 1, 0.8), 0.18)
-			_blast("fire" if String(e.kind) == "stalk" else "earth", hit_at, 900 * s, true, (hit_at - at).normalized())
-			fx.burst("spark", hit_at, 10, 360.0, 0.3, 8.0, [Color("#fff6b0"), Color.WHITE], 0.0, 5.0)
-			shake(Feel.num("styles", "slam_shake", 0.14))
+			var counts: Array = GameData.feel.get("impacts", {}).get("ground_puffs", [3, 4, 5])
+			_ground_puffs(target, hit_at, int(counts[-1]) if not counts.is_empty() else 5)
+			shake(Feel.num("styles", "slam_shake", 0.14), hit_at - at)
 			Sound.play("boom", -8.0, 0.1)
-		"pack_bite":
-			var target := view_for_uid(int(e.to))
-			var hit_at := target.middle() if target != null else to_screen(e.x, e.y)
-			var gold := Color(String(looks.get("pack", "#ffd84a")))
-			var jaws := fx.effect("chomp", hit_at, 560 * s, gold, 0.3)
-			jaws.dir = (hit_at - at).normalized()
-			_blast("light", hit_at, 420 * s, false, jaws.dir, false)
-			fx.burst("spark", hit_at, 5, 220.0, 0.25, 6.0, [gold, Color.WHITE], 0.0, 5.0)
+		"pack_bite", "triple":
+			# A pack bite, Cerberus's three heads: each bite lands with its own
+			# bite impact (_land).
+			pass
 		"roar":
 			var gold := Color(String(looks.get("roar", "#ffc93c")))
 			fx.effect("ring", to_screen(e.x, e.y), e.radius * s, gold, 0.6, "", true)
@@ -1381,26 +1398,13 @@ func _show_style(e: Dictionary) -> void:
 			fx.burst("sparkle", at, 8, 220.0, 0.6, 8.0, [gold, Color.WHITE], -40.0, 2.5)
 			Sound.play("alert", -6.0)
 		"venom":
+			# The Komodo's venom: a little splat of goo by its bite, a frame
+			# after it.
 			var target := view_for_uid(int(e.to))
-			var hit_at := target.middle() if target != null else to_screen(e.x, e.y)
-			var green := Color(String(looks.get("venom", "#7ee04a")))
-			fx.burst("puff", hit_at, 6, 120.0, 0.5, 7.0, [green, green.lightened(0.4)], 30.0, 2.5)
-			_blast("venom", hit_at, 420 * s, false)
+			if target != null:
+				var below := Vector2(0, height_on_screen(target) * 0.15)
+				fx.impact("splat", impact_spot(target, v, target.middle()) + below, impact_size(target, Feel.num("impacts", "venom_share", 0.3)), randf() < 0.5, 1.0)
 			Sound.play("pop", -10.0, 0.2)
-		"triple":
-			# Three heads: three snaps of fire, one after another.
-			var fire := Color(String(looks.get("fire", "#ff6a2a")))
-			var bitten: Array = e.get("bitten", [])
-			for i in bitten.size():
-				var victim := view_for_uid(int(bitten[i]))
-				if victim == null:
-					continue
-				var jaws := fx.effect("chomp", victim.middle() + Vector2((i - 1) * 6.0, (i - 1) * 4.0), 480 * s, fire, 0.3)
-				jaws.dir = (victim.middle() - at).normalized()
-				jaws.age = -i * Feel.num("styles", "bite_stagger_seconds", 0.07)
-				var snap := _blast("fire", victim.middle(), 460 * s, true, jaws.dir, false)
-				if not snap.is_empty():
-					snap.age = jaws.age
 		"pounce":
 			fx.burst("puff", to_screen(e.x, e.y), 5, 140.0, 0.4, 7.0, [Color(String(looks.get("pounce", "#ff9a2e"))), Color("#ffe0b0")], -20.0, 3.0)
 			_blast("fire", to_screen(e.x, e.y), 450 * s, false)
@@ -1423,32 +1427,18 @@ func _show_style(e: Dictionary) -> void:
 		"spit_charge":
 			Sound.play("tick", -10.0, 0.2)
 		"dive_hit":
-			# The Falcon's dive lands: a white flash, feathers and sparks.
-			var target := view_for_uid(int(e.to))
-			var hit_at := target.middle() if target != null else to_screen(e.x, e.y)
-			var white := Color(String(looks.get("speed_lines", "#ffffff")))
-			fx.effect("flash", hit_at, 420 * s, Color(white, 0.85), 0.2)
-			fx.effect("ring", hit_at, 700 * s, white, 0.3)
-			fx.effect("feathers", hit_at, 520 * s, Color("#d9c6a5"), 0.6)
-			_blast("wind", hit_at, 650 * s, false, Vector2.DOWN, false)
-			fx.burst("spark", hit_at, 8, 380.0, 0.3, 8.0, [white, Color("#fff6b0")], 0.0, 5.0)
-			shake(Feel.num("styles", "slam_shake", 0.14) * 0.7)
+			# The Falcon's dive lands with its own claw impact (_land).
 			Sound.play("whoosh", -6.0, 0.1)
 		"crack":
-			# The Macaw cracks its target's armor: blue shards flying off.
-			var target := view_for_uid(int(e.to))
-			var hit_at := target.middle() if target != null else to_screen(e.x, e.y)
-			var blue := Color(String(looks.get("crack", "#3d8bff")))
-			fx.effect("ring", hit_at, 520 * s, blue, 0.3)
-			_blast("lightning", hit_at, 450 * s, false, Vector2.UP, false)
-			fx.burst("spark", hit_at, 7, 260.0, 0.35, 7.0, [blue, Color.WHITE], 200.0, 3.0)
+			# The Macaw cracks its target's armor: the crack mark shows on it
+			# while it lasts (style_look.gd); the blow has its own impact.
 			Sound.play("pop", -6.0, 0.3)
 		"grab":
 			# The Harpy Eagle's talons snatch it up.
 			var target := view_for_uid(int(e.to))
 			var hit_at := target.middle() if target != null else to_screen(e.x, e.y)
-			var claws := fx.effect("slash", hit_at, 760 * s, Color("#f2c14e"), 0.4)
-			claws.dir = Vector2.DOWN
+			if target != null:
+				fx.impact("claw", impact_spot(target, v, hit_at, Vector2.DOWN), impact_size(target, Feel.num("impacts", "size_share_strong", 0.6)), false)
 			fx.effect("feathers", hit_at, 480 * s, Color("#8a8f99"), 0.6)
 			_blast("wind", hit_at, 450 * s, false, Vector2.DOWN, false)
 			fx.burst("puff", to_screen(e.x, e.y), 5, 140.0, 0.4, 8.0, [Color("#c9b08a"), Color("#e6d3b0")], -20.0, 2.5)
@@ -1597,7 +1587,7 @@ func _show_style(e: Dictionary) -> void:
 		"beam_heal":
 			# The rainbow heals a teammate it passes through.
 			if v != null and int(e.amount) > 0:
-				fx.number(at + Vector2(0, -16), int(e.amount), "heal", false, v.key, not _strong_on(v, int(e.amount)), number_room(v))
+				fx.number(number_spot(v, at), int(e.amount), "heal", false, v.key, not _strong_on(v, int(e.amount)), number_room(v))
 				fx.burst("sparkle", at, 6, 140.0, 0.6, 7.0, [Color(String(looks.get("heal_sparkle", "#9dffb0"))), Color.WHITE, Color("#fff176")], -50.0, 2.5)
 				_blast("light", at, 360 * s, false, Vector2.UP, false)
 		"scared":
@@ -1643,6 +1633,8 @@ func _schedule_hit(e: Dictionary) -> Dictionary:
 		delay += float(e.get("head", 0)) * Feel.num("styles", "bite_stagger_seconds", 0.07)
 		var strike_at := _time + delay
 		hit.read = attacker.attacking(strike_at) and strike_at - attacker.attack_at >= attacker.windup_seconds() * 0.6
+		# The attack it strikes with (its picture where the blow lands).
+		hit.style = attacker.strike_style()
 		if bool(e.get("ranged", false)):
 			var c := "combat"
 			var tiles := toward.length() / 1000.0
@@ -1733,12 +1725,12 @@ func _defeat_view(v: UnitView) -> void:
 	shake(Feel.num("combat", "shake_defeat", 0.08))
 
 
-## A hit lands: the target flinches and flashes, sparks fly, its number pops
-## and its bar drops. Big hits (feel.json big_hit_pct) also shake the
-## field; ordinary ones don't.
+## A hit lands: the target flinches and flashes, the blow's impact picture
+## pops where it struck (feel.json "impacts"), its number pops over its head
+## and its bar drops. Big hits (feel.json big_hit_pct) and a heavy attack's
+## strong ones also shake the field along the blow; ordinary ones don't.
 func _land(hit: Dictionary) -> void:
 	var e: Dictionary = hit.e
-	var s := _scale()
 	var target: UnitView = hit.target if is_instance_valid(hit.target) else null
 	var attacker: UnitView = hit.attacker if is_instance_valid(hit.attacker) else null
 	var dir := Vector2(e.x - e.fx, e.y - e.fy).normalized()
@@ -1766,38 +1758,155 @@ func _land(hit: Dictionary) -> void:
 			Color(String(GameData.feel.get("styles", {}).get("shield", "#7fc8ff"))), Feel.num("styles", "shield_seconds", 0.45))
 		shield.dir = -dir
 		Sound.play("tower_hit", -8.0, 0.1)
-	if attacker != null and attacker.trait_name() == "splash":
-		# A belly flop lands with a splash ring on the ground.
-		fx.effect("ring", to_screen(e.x, e.y), 650 * s, EFFECT_COLORS.splash, 0.4, "", true)
-	# In a busy spot a small hit keeps quiet (no sparks, no new number), so
+	# In a busy spot a small hit keeps quiet (no impact, no new number), so
 	# who's fighting whom, the big hits and the knockouts stay clear.
 	var knockout: bool = (target != null and target.doomed) or hit.after.any(func(a): return String(a.get("type", "")) == "death")
 	var quiet := quiet_hit(Vector2(e.x, e.y), strong, big, knockout)
-	# Busy fights keep the biggest hits' sparks and marks (fx.allow_sparks).
+	# The look of the attack it struck with (the second attack's, if that's
+	# the one that played).
+	var look := impact_look_for(String(hit.get("style", style)))
+	# Busy fights keep the biggest hits' impacts (fx.allow_sparks).
 	if not quiet and (fx.allow_sparks(amount) or strong):
-		if strong or not fx.crowded:
-			_impact(style, at, dir, s, big)
-		fx.burst_hit(at, strong, Vector2(dir.x, dir.y * 0.6))
+		_impact(look, target, attacker, at, dir, strong, big or knockout)
 	var kind := "hurt_enemy" if target == null or target.team == 1 else "hurt_own"
 	# Only a strong hit gets a number of its own (smaller ones just add to a
 	# number already showing on that animal), never bigger than the animal
-	# that struck it.
-	fx.number(at + Vector2(0, -10), amount, kind, strong, target.key if target != null else null, quiet or not strong, number_room(attacker))
-	Sound.play("hit", -7.0, 0.2)
+	# that struck it, over the head of the one hit.
+	fx.number(number_spot(target, at), amount, kind, strong, target.key if target != null else null, quiet or not strong, number_room(attacker))
+	var sounds: Dictionary = GameData.feel.get("impacts", {}).get("sounds", {})
+	Sound.play(String(sounds.get(look, "hit")), Feel.num("impacts", "sound_db", -7.0), Feel.num("impacts", "sound_pitch_spread", 0.2))
+	var along := Vector2(dir.x, dir.y * 0.6)
 	if big:
-		shake(Feel.num(c, "shake_strong_hit", 0.12))
+		shake(Feel.num(c, "shake_big_hit", 0.18), along)
+	elif strong and look == "heavy":
+		shake(Feel.num(c, "shake_heavy_hit", 0.14), along)
 	if strong and attacker != null:
 		strong_hit.emit(attacker.team)
 		_cheer(Vector2(e.x, e.y), 0.5)
 	for after in hit.after:
 		_show(after)
 	if log_impacts:
-		impact_log.append({"time": _time, "team": attacker.team if attacker != null else -1, "id": attacker.id if attacker != null else "", "read": bool(hit.get("read", false)), "late": _time - float(hit.sim_at), "volley": int(e.get("volley", -1))})
+		impact_log.append({"time": _time, "team": attacker.team if attacker != null else -1, "id": attacker.id if attacker != null else "", "read": bool(hit.get("read", false)), "late": _time - float(hit.sim_at), "volley": int(e.get("volley", -1)), "look": look})
 
 
-## A hit effect that fits how the attacker fights.
-## An impact in an element's look (feel.json "elements"; docs/ART_DIRECTION.md,
-## effects): the layers of a hit. A "blast" over the animals (a white-hot
+## Which impact look an attack style gets (feel.json "impacts" by_style:
+## claw, bite, heavy, shot, splat; "otherwise" for any other, pow).
+static func impact_look_for(style: String) -> String:
+	var info: Dictionary = GameData.feel.get("impacts", {})
+	return String(info.get("by_style", {}).get(style, info.get("otherwise", "pow")))
+
+
+## Where a damage number pops up for a hit on `target`: number_over_head_pixels
+## over the top of its head (clear of its health bar); `at` with no animal.
+func number_spot(target: UnitView, at: Vector2) -> Vector2:
+	var over := Feel.num("combat", "number_over_head_pixels", 30.0)
+	if target == null:
+		return at + Vector2(0, -over)
+	return target.position + target.head() + Vector2(0, -over)
+
+
+## How tall an animal stands on the screen (pixels).
+func height_on_screen(v: UnitView) -> float:
+	return UnitSprites.top(v.id) * v.body.k if v != null else 0.0
+
+
+## An impact picture's size on `v` (pixels): `share` of its height on the
+## screen, between feel.json impacts size_min_pixels and size_max_pixels.
+func impact_size(v: UnitView, share: float) -> float:
+	var c := "impacts"
+	var tall := height_on_screen(v)
+	if tall <= 0.0:
+		tall = 900.0 * _scale()
+	return clampf(tall * share, Feel.num(c, "size_min_pixels", 22.0), Feel.num(c, "size_max_pixels", 120.0))
+
+
+## `count` dust puffs kicked up along the ground at `target`'s feet (or
+## under `at`), across feel.json impacts puff_spread_share of its footprint
+## either side, drifting outward, every other one a frame behind.
+func _ground_puffs(target: UnitView, at: Vector2, count: int) -> void:
+	var c := "impacts"
+	var tall := height_on_screen(target) if target != null else 900.0 * _scale()
+	var puff := impact_size(target, Feel.num(c, "puff_share", 0.32))
+	var drift := Feel.num(c, "puff_drift_pixels", 12.0)
+	var feet := target.position if target != null else at + Vector2(0, tall * 0.45)
+	var wide := (float(target.fighter.radius) * _scale() if target != null and target.fighter != null else tall * 0.5) * Feel.num(c, "puff_spread_share", 0.9)
+	for i in count:
+		var u := (float(i) / (count - 1.0)) * 2.0 - 1.0 if count > 1 else 0.0
+		var spot := feet + Vector2(u * wide + randf_range(-0.1, 0.1) * wide, randf_range(-3.0, 3.0))
+		fx.impact("puff", spot, puff * randf_range(0.85, 1.15), randf() < 0.5, Feel.num(c, "puff_stagger_frames", 1.0) * (i % 2), Vector2(signf(u) * drift, -drift * 0.4))
+
+
+## Where a blow's picture goes on `target`: on its surface toward
+## `attacker` (its middle moved feel.json impacts toward_attacker_share of
+## the way to its edge on that side), never past halfway to the attacker's
+## own middle, so it never sits on the striker. Without an attacker, back
+## along the blow (`dir`, field units); without a target, `at`.
+func impact_spot(target: UnitView, attacker: UnitView, at: Vector2, dir := Vector2.ZERO) -> Vector2:
+	if target == null:
+		return at
+	var middle := target.middle()
+	var toward := Vector2(-dir.x, -dir.y * 0.6)
+	var limit := INF
+	if attacker != null and attacker != target:
+		var from := attacker.middle()
+		if from.distance_to(middle) > 0.5:
+			toward = from - middle
+		limit = from.distance_to(middle) * 0.5
+	if toward.length() < 0.001:
+		return middle
+	toward = toward.normalized()
+	var wide := float(target.fighter.radius) * _scale() if target.fighter != null else height_on_screen(target) * 0.5
+	var edge := Vector2(toward.x * wide, toward.y * height_on_screen(target) * 0.5)
+	return middle + (edge * Feel.num("impacts", "toward_attacker_share", 0.75)).limit_length(limit)
+
+
+## A blow's impact (feel.json "impacts"): the `look`'s own picture on the
+## target's surface toward the attacker, sized by the target's height and
+## the hit's size, over the target; a heavy blow's dust puffs at its feet,
+## a thrown thing's puffs round its twinkle, puffs round a strong hit's
+## picture, and a starburst behind a big one's (or a knockout's). `at`: the
+## target's middle (where the hit landed, with no target); `dir`: the blow
+## (field units).
+func _impact(look: String, target: UnitView, attacker: UnitView, at: Vector2, dir: Vector2, strong: bool, big: bool) -> void:
+	var c := "impacts"
+	var info: Dictionary = GameData.feel.get(c, {})
+	var tall := height_on_screen(target)
+	if tall <= 0.0:
+		tall = 900.0 * _scale()
+	var size := impact_size(target, Feel.num(c, "size_share_big" if big else ("size_share_strong" if strong else "size_share"), 0.45))
+	var spot := impact_spot(target, attacker, at, dir)
+	var cell := String(info.get("cells", {}).get(look, "pow"))
+	# Claws rake the way the blow goes (the picture slashes from top right to
+	# bottom left); the rest turned either way at random.
+	var flip := dir.x > 0.0 if look == "claw" else randf() < 0.5
+	var puff := impact_size(target, Feel.num(c, "puff_share", 0.32))
+	var drift := Feel.num(c, "puff_drift_pixels", 12.0)
+	var stagger := Feel.num(c, "puff_stagger_frames", 1.0)
+	if big and cell != "pow":
+		fx.impact("pow", spot, clampf(tall * Feel.num(c, "big_pow_share", 0.85), size, Feel.num(c, "size_max_pixels", 120.0) * 1.15), randf() < 0.5)
+	fx.impact(cell, spot, size, flip)
+	# Dust puffs: a heavy blow's along the ground at the target's feet (its
+	# only puffs, however hard)...
+	if look == "heavy":
+		var counts: Array = info.get("ground_puffs", [3, 4, 5])
+		if not counts.is_empty():
+			_ground_puffs(target, at, int(counts[mini(2 if big else (1 if strong else 0), counts.size() - 1)]))
+		return
+	# ...or round the picture: a thrown thing's landing, a strong hit's (the
+	# more of the two).
+	var puffs := Feel.count(c, "shot_puffs", 2) if look == "shot" else 0
+	if strong:
+		puffs = maxi(puffs, Feel.count(c, "big_puffs" if big else "strong_puffs", 4 if big else 3))
+	# They burst out along its lower edge, drifting outward.
+	for i in puffs:
+		var u := (float(i) + 0.5) / float(puffs)
+		var ang := lerpf(0.1, 0.9, u) * PI + randf_range(-0.12, 0.12)
+		var out := Vector2(cos(ang), sin(ang) * 0.6)
+		fx.impact("puff", spot + out * size * 0.45, puff * randf_range(0.8, 1.0), randf() < 0.5, stagger * (i % 2), out * drift)
+
+
+## An ability's burst in an element's look (feel.json "elements";
+## docs/ART_DIRECTION.md, effects), in layers. A "blast" over the animals (a white-hot
 ## core flash, the element's glow, a shockwave ring, the element's bits
 ## flying out, pushed along `dir`), a burst of its particles, and (`ground`)
 ## the fade it leaves on the ground, a "linger". `big` (a Mythic's, a slam):
@@ -1830,29 +1939,6 @@ func _blast(element: String, at: Vector2, radius: float, big: bool, dir := Vecto
 	if big:
 		shake(Feel.num("elements", "blast_shake", 0.08))
 	return blast
-
-
-func _impact(style: String, at: Vector2, dir: Vector2, s: float, big: bool) -> void:
-	var effect := {}
-	match style:
-		"swipe":
-			effect = fx.effect("slash", at, 520 * s, Color.WHITE, 0.28)
-		"bite", "pounce_bite":
-			effect = fx.effect("chomp", at, 420 * s, Color.WHITE, 0.22)
-		"charge":
-			effect = fx.effect("dust", at, 700 * s, Color("#c9b08a"), 0.5)
-		"stomp":
-			fx.effect("ring", at, 1500 * s, Color("#a88a62"), 0.45, "", true)
-			effect = fx.effect("dust", at, 1000 * s, Color("#c9b08a"), 0.6)
-			if big:
-				shake(Feel.num("combat", "shake_stomp", 0.18))
-		"dive":
-			effect = fx.effect("feathers", at, 500 * s, Color("#f1ede4"), 0.5)
-	# And the layers every hit gets (feel.json "elements" impact): a small
-	# core flash, glow, ring and sparks; a big hit's is bigger.
-	_blast("impact", at, (520 if big else 340) * s, big, dir, false)
-	if not effect.is_empty():
-		effect.dir = dir
 
 
 ## The sounds that go with battle events as they happen (tools, a burrower

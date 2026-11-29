@@ -597,6 +597,13 @@ func windup_seconds() -> float:
 	return _windup_of(_attack_anim) * _attack_k
 
 
+## The attack style of the attack it's playing (or played last): its
+## sheet's attack_style, or attack2_style for its second attack (the
+## impact a blow shows, feel.json "impacts").
+func strike_style() -> String:
+	return UnitSprites.attack_style(id, _attack_anim)
+
+
 ## How long the attack playing lasts, wind-up and all.
 func _attack_length() -> float:
 	var info: Dictionary = _attacks.get(_attack_anim, {})

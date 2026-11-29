@@ -37,6 +37,12 @@ extends Node
 ## places while their army marches, how straight each line is, whether the
 ## whole army's feet are in step, whether the Ranged fire together and their
 ## shots land together, and when the volleys, the clash and the charge come.
+##
+## Clutter: how much is drawn over the fight on an average frame: animals
+## flashing, damage numbers, hits showing an impact, health bars, and what
+## the effects layer draws (effects drawn as shapes over the animals and on
+## the ground, each a handful of draws; particles, all one batch; the toy
+## impact pictures, one batch for each kind showing).
 
 ## The field's room on a phone's screen (an iPhone, 390 x 844 points: the
 ## screen less the margins, the score bar and the action row), and the
@@ -161,7 +167,7 @@ func _reset_stats() -> void:
 		"war_by_class": {}, "idle_by_class": {}, "idle_why": {}, "idle_waiting": 0,
 		"unit_ticks": 0, "overlap_units": 0, "pile_max": 0, "pile_sum": 0, "pile_ticks": 0, "pile_over": 0, "ranged_ticks": 0, "ranged_past": 0,
 		"lane_fights": [0, 0, 0], "quick_switches": 0, "alerts": 0,
-		"third_switches": [0, 0, 0], "third_ticks": [0, 0, 0], "busy_numbers": 0, "spark_frames": 0, "new_numbers_busy": 0, "new_numbers_calm": 0, "new_sparks": 0, "switch_why": {}, "quick_choice": 0, "back_and_forth": 0, "bnf_why": {},
+		"third_switches": [0, 0, 0], "third_ticks": [0, 0, 0], "busy_numbers": 0, "spark_frames": 0, "shape_frames": 0, "ground_shape_frames": 0, "particle_frames": 0, "picture_frames": 0, "batch_frames": 0, "new_numbers_busy": 0, "new_numbers_calm": 0, "new_sparks": 0, "switch_why": {}, "quick_choice": 0, "back_and_forth": 0, "bnf_why": {},
 		"size_sum": 0.0, "size_n": 0, "size_war_sum": 0.0, "size_war_n": 0, "size_by_id": {}, "size_by_class": {}, "size_n_by_class": {}, "size_over": 0, "zoom_sum": 0.0, "zoom_n": 0, "ppu_max": 0.0,
 		"attack_frames": 0, "attack_slide_frames": 0, "air_attack_frames": 0, "air_attack_slide_frames": 0, "design_attack_frames": 0, "design_attack_slide_frames": 0, "attack_dbg": {}, "snap_turns": 0, "pos_snaps": 0, "attacks_started": 0, "attacks_cut": 0, "seen_views": {},
 		"anim_time": {}, "walk_slide": 0.0, "walk_slide_n": 0,
@@ -489,6 +495,17 @@ func _watch_views(_delta: float) -> void:
 	_seen_numbers = field.fx.numbers.duplicate()
 	var sparks: Array = field.fx._sparks.filter(func(sp): return float(sp.until) > field.fx.time)
 	stats.spark_frames += sparks.size()
+	# What the effects layer draws: effects drawn as shapes (each a handful
+	# of draws) over the animals and on the ground, particles (one batch for
+	# all), and the impact pictures (one batch for each kind showing).
+	for fx_item in field.fx.effects:
+		if float(fx_item.age) >= 0.0:
+			stats["ground_shape_frames" if fx_item.ground else "shape_frames"] += 1
+	stats.particle_frames += field.fx.particles.size()
+	var pictures: Variant = field.fx.get("impacts")
+	if pictures is Array:
+		stats.picture_frames += (pictures as Array).filter(func(im): return float(im.age) >= 0.0).size()
+		stats.batch_frames += field.fx.impact_batches()
 	for sp in field.fx._sparks:
 		if not _seen_sparks.any(func(m): return is_same(m, sp)):
 			stats.new_sparks += 1
@@ -1041,7 +1058,8 @@ func _report() -> void:
 		"  overlaps              %.1f%% of pairs overlap as bodies (footprints where they're drawn); %.0f%% of animal-frames have their picture mostly covered by a teammate, %.0f%% only by an enemy it's fighting (screen nudge %.2f tiles on average)" % [100.0 * stats.overlap_pairs / maxf(1, stats.pair_checks), 100.0 * stats.covered_by_team / uf, 100.0 * stats.covered_frames / uf, stats.spread / uf / 1000.0],
 		"  BODIES                %.2f%% of frames any two bodies overlap; %.2f%% of striking frames the striking body overlaps another (should be near 0)" % [100.0 * stats.body_overlap_frames / maxf(1, stats.body_frames), 100.0 * stats.strike_overlap_frames / maxf(1, stats.strike_frames)],
 		"  hit-stop              the whole fight is frozen %.0f%% of the time, %.1f freezes per second" % [100.0 * stats.frozen_frames / maxf(1, stats.frames), stats.freezes / maxf(0.1, stats.frames / 60.0)],
-		"  clutter               %.0f%% of animal-frames flashing white, %.1f damage numbers on screen on average (%.1f in busy spots), %.1f spark bursts, %.0f%% of animal-frames show a health bar" % [100.0 * stats.flash_frames / uf, float(stats.number_frames) / maxf(1, stats.frames), float(stats.busy_numbers) / maxf(1, stats.frames), float(stats.spark_frames) / maxf(1, stats.frames), 100.0 * stats.bar_frames / uf],
+		"  clutter               %.0f%% of animal-frames flashing white, %.1f damage numbers on screen on average (%.1f in busy spots), %.1f hits showing an impact (spark bursts), %.0f%% of animal-frames show a health bar; a frame draws %.1f effects as shapes over the animals and %.1f on the ground, %.1f particles, %.1f impact pictures in %.1f batches" % [100.0 * stats.flash_frames / uf, float(stats.number_frames) / maxf(1, stats.frames), float(stats.busy_numbers) / maxf(1, stats.frames), float(stats.spark_frames) / maxf(1, stats.frames), 100.0 * stats.bar_frames / uf,
+			float(stats.shape_frames) / maxf(1, stats.frames), float(stats.ground_shape_frames) / maxf(1, stats.frames), float(stats.particle_frames) / maxf(1, stats.frames), float(stats.picture_frames) / maxf(1, stats.frames), float(stats.batch_frames) / maxf(1, stats.frames)],
 		"  new effects           %.1f damage numbers a second pop up in busy spots, %.1f elsewhere; %.1f spark bursts a second" % [stats.new_numbers_busy / maxf(0.1, stats.fight_seconds), stats.new_numbers_calm / maxf(0.1, stats.fight_seconds), stats.new_sparks / maxf(0.1, stats.fight_seconds)],
 		"  busy spots            %s" % [_noise_line()],
 		"  hits                  %d; %.0f%% land on screen without a visible wind-up, %.2f s after the fight deals them on average; %.0f%% land on the same frame as a teammate's (%.0f%% dealt in step with a teammate of the same rhythm, max %d in one tick)" % [stats.hits, 100.0 * stats.impacts_unread / maxf(1, stats.impacts), stats.impact_late / maxf(1, stats.impacts), 100.0 * stats.impacts_together / maxf(1, stats.impacts), 100.0 * stats.lockstep_hits / maxf(1, stats.hits), stats.max_hits_tick],

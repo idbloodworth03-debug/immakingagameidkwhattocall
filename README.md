@@ -36,7 +36,7 @@ Everything runs offline on your computer, saved on the device:
   - fight staging: herds hop into place under a bouncy FIGHT! banner, a dragging ending speeds up, and the last knockout plays in slow motion with a push-in before the winners celebrate; health bars fade away when an animal hasn't been hit for a while
   - acting: each class moves and attacks its own way (Tanks plod and swing slow, Tank Destroyers pounce, Ranged kick back, fliers swoop and dive), and animals blink, fidget, flinch, celebrate and pull cartoon faces (squint, wide eyes, dizzy swirls, drowsy lids, happy eyes)
   - smooth movement: animals ease into and out of a run, keep their pictures from piling up, turn at a cartoon pace, and walk with their feet in step with the ground
-  - readable hits: every hit lands on its strike (or when its shot arrives), never before; white hit flashes, knockback, hit sparks, hit-stop and screen shake only on big hits and knockouts, bouncy damage numbers, chunky health bars with a delayed "damage taken" bar
+  - readable hits: every hit lands on its strike (or when its shot arrives), never before; hit flashes, knockback, a chunky outlined toy impact picture per blow in the attack's own kind (claws, jaws, a starburst with dust, a twinkle, a splat), screen shake along heavy blows only, bouncy damage numbers over the head, chunky health bars with a delayed "damage taken" bar
   - particles (sparkles, stars, puffs, confetti, coins), drifting cloud shadows, swaying grass and petals or snow, bouncy buttons and popups
   - sound effects and music, which players can switch off
 - **Tests:** 109 automated tests for the rules, the fight engine and Draft Duel, plus reports that play bot-vs-bot matches (how Draft Duel plays out, how strong each animal is, how fights look)
@@ -216,6 +216,7 @@ tools/
   toys/, packs/        The toy animals: their designs, and how they come into the game (see their READMEs)
   props/               Builds and renders the menus' toy props (cages, coins, gems, tab icons) with Blender
   make_ui_art.py       Draws the painted-wood panels, buttons and signs
+  make_fx_art.py       Draws the toy impact pictures where blows land (claws, jaws, starburst, dust, splat, twinkle)
   make_logo.py         Makes the logo, the app icon and the splash screen
   build_web.sh         Tests and exports the web version (used by the workflow)
   fetch_web_templates.py  Downloads just Godot's web export templates

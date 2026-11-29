@@ -37,7 +37,7 @@
   "team_ring_flat": 0.45
  },
  "combat": {
-  "_note": "Combat juice. A hit squashes the animal hit_squash and shoves it hit_knockback_pixels, adding up for hits close together but never past hit_squash_max and hit_knockback_max_pixels. Every hit shows when it lands: the attacker's wind-up plays first (started then if none was showing) and a shot flies (shot_tiles_per_second, between shot_min_seconds and shot_max_seconds), and only then do the flash, sparks, number and health-bar drop show; a defeat follows its last hit by defeat_after_hit_seconds. Each attack starts up to impact_jitter_seconds later than it could, so a squad never swings as one (its hit and everything it shows wait for that strike); a hit that comes within strike_grace_seconds of a strike lands on that strike. Health bars show once an animal is hurt and fade away (over health_bar_fade_seconds) when it hasn't been hit for health_bar_hide_after seconds. A bar is as wide as its animal (health_bar_body_share of its footprint) but between health_bar_width and health_bar_max_width pixels, and health_bar_height_share of that tall (at least health_bar_height). Damage numbers (numbers): only a strong hit (strong_hit_pct, below) gets a number of its own (a smaller one adds to a number already showing on that animal); a heal the same; number_big_size pixels (number_size for heals), never taller or wider than the animal that struck, rising number_rise_pixels. Strong hits (at least strong_hit_pct of the target's health, a charge, a pounce or a dive) flash, squash and knock back harder; only big hits (big_hit_pct) shake it. Nothing freezes the whole fight for a hit (hit-stop, at most once every hitstop_cooldown, is kept for a moment that needs it): with dozens of animals, the field stopping for one blow read as a stutter. A 3D model's own animation carries its swing, so its hit reaction is its own: a warm glow strongest at its outline (viewer.json toon_look flash_color, flash_edge), peaking at model_flash for an ordinary hit, model_flash_strong for a strong one and model_flash_big for a big one (model_flash_knockout as it is knocked out; never a white cut-out), and model_hurt_share of a sprite's squash and shove, kicked into the springs so they rise over a couple of frames, at most model_hurt_squash_max and model_hurt_knock_max_pixels; while its own swing plays (until model_own_strike_after_seconds after its hit) only model_hurt_in_strike of that, so its blow still reads. Shake is in pixels. A strike lunges the body lunge_pixels toward its target (classes more or less), but never further than lunge_gap_share of the gap to the target's body (bodies.json footprint; under half, so two striking at once just meet): a strike reaches with jaws and paws, not by moving the body into the target.",
+  "_note": "Combat juice. A hit squashes the animal hit_squash and shoves it hit_knockback_pixels, adding up for hits close together but never past hit_squash_max and hit_knockback_max_pixels. Every hit shows when it lands: the attacker's wind-up plays first (started then if none was showing) and a shot flies (shot_tiles_per_second, between shot_min_seconds and shot_max_seconds), and only then do the flash, the impact picture (\"impacts\"), number and health-bar drop show; a defeat follows its last hit by defeat_after_hit_seconds. Each attack starts up to impact_jitter_seconds later than it could, so a squad never swings as one (its hit and everything it shows wait for that strike); a hit that comes within strike_grace_seconds of a strike lands on that strike. Health bars show once an animal is hurt and fade away (over health_bar_fade_seconds) when it hasn't been hit for health_bar_hide_after seconds. A bar is as wide as its animal (health_bar_body_share of its footprint) but between health_bar_width and health_bar_max_width pixels, and health_bar_height_share of that tall (at least health_bar_height). Damage numbers (numbers): only a strong hit (strong_hit_pct, below) gets a number of its own (a smaller one adds to a number already showing on that animal); a heal the same. A number pops up number_over_head_pixels above the top of the hurt animal's head (over its health bar, never on its body) and rises number_rise_pixels: number_big_size pixels tall (number_size for heals), never taller or wider than the animal that struck but never under number_min_size, in bold letters with a solid dark outline number_outline_share of their size thick and a dark drop shadow under it. Strong hits (at least strong_hit_pct of the target's health, a charge, a pounce or a dive) flash, squash and knock back harder. Only heavy blows shake the field: a big hit (big_hit_pct) by shake_big_hit, a strong hit by a heavy attack style (\"impacts\" by_style heavy: stomps, slams, charges, pounds) by shake_heavy_hit. A blow's shake runs along the blow, back and forth shake_hz times a second with shake_across of that sideways, shake_pixels times its strength (in a straight line: twice the strength, twice as far) but never under shake_min_pixels, dying away over shake_seconds. Other shakes (a tool, the armies' clash, an ability; shake_defeat for a knockout) go every which way the same, and show only once they reach shake_min_pixels. Shakes add up, to a strength of at most 1. Nothing freezes the whole fight for a hit (hit-stop, at most once every hitstop_cooldown, is kept for a moment that needs it): with dozens of animals, the field stopping for one blow read as a stutter. A 3D model's own animation carries its swing, so its hit reaction is its own: a warm glow strongest at its outline (viewer.json toon_look flash_color, flash_edge), peaking at model_flash for an ordinary hit, model_flash_strong for a strong one and model_flash_big for a big one (model_flash_knockout as it is knocked out; never a white cut-out), and model_hurt_share of a sprite's squash and shove, kicked into the springs so they rise over a couple of frames, at most model_hurt_squash_max and model_hurt_knock_max_pixels; while its own swing plays (until model_own_strike_after_seconds after its hit) only model_hurt_in_strike of that, so its blow still reads. A strike lunges the body lunge_pixels toward its target (classes more or less), but never further than lunge_gap_share of the gap to the target's body (bodies.json footprint; under half, so two striking at once just meet): a strike reaches with jaws and paws, not by moving the body into the target.",
   "windup_squash": 0.12,
   "windup_pull_pixels": 4.0,
   "strike_stretch": 0.16,
@@ -68,15 +68,21 @@
   "shot_tiles_per_second": 14.0,
   "shot_min_seconds": 0.12,
   "shot_max_seconds": 0.32,
-  "shake_pixels": 8.0,
-  "shake_strong_hit": 0.12,
+  "shake_pixels": 10.0,
+  "shake_min_pixels": 1.0,
+  "shake_hz": 16.0,
+  "shake_across": 0.25,
+  "shake_big_hit": 0.18,
+  "shake_heavy_hit": 0.14,
   "shake_defeat": 0.08,
   "shake_tool": 0.25,
-  "shake_stomp": 0.18,
   "shake_seconds": 0.3,
   "numbers": true,
-  "number_size": 12,
-  "number_big_size": 13,
+  "number_size": 18,
+  "number_big_size": 22,
+  "number_min_size": 14,
+  "number_outline_share": 0.3,
+  "number_over_head_pixels": 30.0,
   "number_seconds": 0.85,
   "number_rise_pixels": 24.0,
   "number_max_on_screen": 12,
@@ -206,8 +212,6 @@
  "effects": {
   "_note": "Particles. max_particles caps how many can be on screen at once (lower it on slow phones).",
   "max_particles": 320,
-  "hit_sparks": 6,
-  "strong_hit_sparks": 10,
   "defeat_puffs": 7,
   "defeat_puff_size": 8.0,
   "defeat_stars": 6,
@@ -219,7 +223,7 @@
   "coin_burst": 8
  },
  "crowd": {
-  "_note": "Keeping big fights readable and smooth. A fight is crowded from crowded_from_units animals on the field: bursts use particles_when_crowded of their particles, ordinary hits lose their claw and bite marks, fewer sparks and numbers show, and (plain_animals_when_crowded) the animals skip their shader so many of a kind draw together; that look is chosen as the herds come on, not mid-fight. Hit sparks: at most hit_sparks_max bursts at once (hit_sparks_when_crowded when crowded), each counting for spark_seconds; when that many are showing, a bigger hit takes the place of the smallest. Damage numbers work the same way (combat number_max_on_screen; numbers_when_crowded when crowded). A hit-stop (no hit asks for one now) comes at most once every hitstop_cooldown_when_crowded. Busy spots, in any fight: where at least busy_from_units animals stand within a square busy_cell_tiles across and the eight round it, only big hits (combat big_hit_pct) and knockouts always show their sparks and number; a strong hit (strong_hit_pct) shows while fewer than busy_numbers_max numbers are up in that spot; anything smaller keeps quiet: no sparks or claw marks, and no new damage number (it adds to one already showing on that animal, without making it pop again). A quiet hit still flashes and drops the health bar; the defeat poofs, shots and everything else show as ever.",
+  "_note": "Keeping big fights readable and smooth. A fight is crowded from crowded_from_units animals on the field: bursts use particles_when_crowded of their particles, fewer impacts and numbers show, and (plain_animals_when_crowded) the animals skip their shader so many of a kind draw together; that look is chosen as the herds come on, not mid-fight. Hit impacts (\"impacts\"): at most hit_sparks_max hits show one at once (hit_sparks_when_crowded when crowded), each counting for spark_seconds; when that many are showing, a bigger hit takes the place of the smallest. Damage numbers work the same way (combat number_max_on_screen; numbers_when_crowded when crowded). A hit-stop (no hit asks for one now) comes at most once every hitstop_cooldown_when_crowded. Busy spots, in any fight: where at least busy_from_units animals stand within a square busy_cell_tiles across and the eight round it, only big hits (combat big_hit_pct) and knockouts always show their impact and number; a strong hit (strong_hit_pct) shows while fewer than busy_numbers_max numbers are up in that spot; anything smaller keeps quiet: no impact, and no new damage number (it adds to one already showing on that animal, without making it pop again). A quiet hit still flashes and drops the health bar; the defeat poofs, shots and everything else show as ever.",
   "crowded_from_units": 24,
   "plain_animals_when_crowded": true,
   "particles_when_crowded": 0.5,
@@ -231,6 +235,79 @@
   "busy_cell_tiles": 1.5,
   "busy_from_units": 6,
   "busy_numbers_max": 1
+ },
+ "impacts": {
+  "_note": "How a blow looks where it lands (scripts/fx/fx_layer.gd impact, battle_field.gd _land and _impact): one chunky toy picture with a thick dark outline (art/fx/, drawn by tools/make_fx_art.py), never see-through and over in a blink, so the attacker's swing still reads through it. by_style: which look each attack style gets (the attack the attacker was playing when it struck: art/units/<id>/sheet.json attack_style and attack2_style, the same as tools/creatures/strikes.json styles); otherwise for any other. cells: the picture each look shows (claw: three slashes; bite: two jaws snapping shut; pow: a starburst; splat: green goo; twinkle: a star; puff: a dust cloud); sounds: the hit sound it makes, at sound_db, its pitch varied up to sound_pitch_spread either way. A heavy blow (stomps, slams, charges, pounds, handstands) also kicks up ground_puffs dust puffs at the target's feet (for an ordinary, a strong and a big hit; its only puffs), spread across puff_spread_share of its footprint either side and drifting puff_drift_pixels outward. Any other: a thrown thing lands as a twinkle with shot_puffs puffs round it, a strong hit (combat strong_hit_pct) has strong_puffs round its picture and a big hit (combat big_hit_pct) or a knockout big_puffs (the most of these, not added up), bursting out along the picture's lower edge and drifting outward. A big hit or a knockout also gets a starburst big_pow_share of the target's height behind its picture (a little bigger than the picture, at most a little over size_max_pixels). A Komodo's venom adds a splat venom_share of the target's height. Size: size_share of the target's height on the screen (size_share_strong for a strong hit, size_share_big for a big one or a knockout), between size_min_pixels and size_max_pixels (so an animal close to the camera doesn't get a huge one); a puff puff_share, between the same. Placement: on the target's surface toward the attacker (its middle moved toward_attacker_share of the way to its edge on that side, never past halfway to the attacker's middle), over the target, turned at random up to turn_degrees either way (claws mirrored to follow the swing). Motion, in frames of screen time at 60 a second at the fights' speed (choreography fight_speed): it shows on the contact frame and pops through pop_scales over pop_frames (small on the contact frame, overshooting the next, settled after), holds hold_frames at full size, then shrinks toward fade_scale as it fades out over fade_frames (staying nearly solid while it shrinks, so it never lingers as a see-through stain) (pop, hold and fade 2, 2 and 5: 9 frames, 150 ms on the screen); a puff fades over puff_fade_frames instead, every other one puff_stagger_frames behind. At most max_on_screen pictures at once (max_when_crowded in a crowded fight, \"crowd\"), the oldest going first.",
+  "by_style": {
+   "swipe": "claw",
+   "rake": "claw",
+   "dive": "claw",
+   "flutter_dive": "claw",
+   "winged_dive": "claw",
+   "bite": "bite",
+   "pounce_bite": "bite",
+   "snap": "bite",
+   "stomp": "heavy",
+   "slam": "heavy",
+   "charge": "heavy",
+   "pound": "heavy",
+   "handstand": "heavy",
+   "throw": "shot",
+   "lob": "shot",
+   "spit": "splat"
+  },
+  "otherwise": "pow",
+  "cells": {
+   "claw": "claw",
+   "bite": "bite",
+   "heavy": "pow",
+   "shot": "twinkle",
+   "splat": "splat",
+   "pow": "pow"
+  },
+  "sounds": {
+   "claw": "hit_claw",
+   "bite": "hit_bite",
+   "heavy": "hit_heavy",
+   "shot": "hit_pop",
+   "splat": "hit_pop",
+   "pow": "hit_pop"
+  },
+  "sound_db": -6.0,
+  "sound_pitch_spread": 0.12,
+  "size_share": 0.45,
+  "size_share_strong": 0.6,
+  "size_share_big": 0.75,
+  "size_min_pixels": 22.0,
+  "size_max_pixels": 96.0,
+  "toward_attacker_share": 0.75,
+  "turn_degrees": 14.0,
+  "pop_scales": [
+   0.7,
+   1.12,
+   1.0
+  ],
+  "pop_frames": 2.0,
+  "hold_frames": 2.0,
+  "fade_frames": 5.0,
+  "fade_scale": 0.5,
+  "ground_puffs": [
+   3,
+   4,
+   5
+  ],
+  "shot_puffs": 2,
+  "strong_puffs": 3,
+  "big_puffs": 4,
+  "big_pow_share": 0.85,
+  "venom_share": 0.3,
+  "puff_share": 0.32,
+  "puff_spread_share": 0.9,
+  "puff_drift_pixels": 12.0,
+  "puff_fade_frames": 7.0,
+  "puff_stagger_frames": 1.0,
+  "max_on_screen": 24,
+  "max_when_crowded": 14
  },
  "models": {
   "_note": "The animals as real 3D models in battle (scripts/fx/model_stage.gd, art/models/battle/) instead of sprites. enabled: on everywhere: fights, the army while picking, the arena previews (off: the older sprites; Developer tools > Big army test (sprites) compares). render_scale_max: at most this many real pixels per layout pixel; msaa: antialiasing (0, 2 or 4); outline_px: the dark outline's width at one real pixel per layout pixel. In battle, a bold band in the team's color (blue yours, red the enemy's) team_outline_px wide sits outside the dark outline, so sides read at a glance even packed close (0: none); it's a second hull pushed team_outline_depth tiles back so the dark line stays on top. Shading is the 3D viewer's (viewer.json \"look\").",
@@ -463,12 +540,11 @@
   "petals": 7
  },
  "styles": {
-  "_note": "How the animals' attack styles look (fx/style_look.gd on the animal, battle_field.gd for the moments; the rules are styles.json). The Brown Bear's swipe draws one wide arc across both targets for sweep_seconds. The Yeti glows frost the hit before its ground pound, which rings out in frost and shakes the field pound_shake. The turtle's shell is shell_width of its height across. A shot the Elephant takes for a teammate flashes a shield for shield_seconds. Colors for each. A Wild Boar's or Tiger's big first hit shakes the field slam_shake; Cerberus's three bites land bite_stagger_seconds apart. The Raccoon's trash flies lob_arc times higher and lob_flight times longer; the Cobra's shots take sniper_flight of the time, flat; the Camel's spit is spit_scale times as big; the Squirrel's pinecones are pellet_scale of a nut, pellet_stagger_seconds apart; the Orangutan's fruit bounces on bounce_seconds after it lands. Profile > Developer tools > Attack styles starts each animal's little fight over every showcase_seconds, its enemies biting at showcase_enemy_bite_pct; Slow plays it at showcase_slow_speed. The Falcon rises climb_pixels as it climbs away from a dive, stretched out with speed lines as it dives; the Owl leaves a ghostly owl_trail; the Harpy Eagle flies carry_lift of its height higher with its catch dangling below; a cracked animal shows a crack mark for as long as it lasts; the Condor grows feast_grow bigger for every fall it feasts on (but never past bodies.json limits: it grows into the room they leave it at the camera's zoom), a wisp flying into it over feast_seconds; the Dragon's burning line sweeps out over fire_reveal_seconds and flickers until it goes out. Specialists: the Pangolin curls into a scaly ball (scales colors), a flipped Tank lies upside down; the Seal flattens out on a slide with water streaks; the Kraken's tentacles (tentacle) reach out and slam, tentacle_stagger_seconds apart; the Eel's lightning (lightning) jumps from one to the next, crackling the hit before; the Gorilla's shockwave (shock) shakes the field shock_shake; the Red Panda rears up tall (panda ring); the Sloth's slow-motion zone (zone) is drawn on the ground round it, and shots into it take crawl_flight times as long.",
+  "_note": "How the animals' attack styles look (fx/style_look.gd on the animal, battle_field.gd for the moments; the rules are styles.json). The Brown Bear's swipe hits two at once, each blow with its own claw impact (\"impacts\"). The Yeti glows frost the hit before its ground pound, which rings out in frost and shakes the field pound_shake. The turtle's shell is shell_width of its height across. A shot the Elephant takes for a teammate flashes a shield for shield_seconds. Colors for each. A Wild Boar's or Tiger's big first hit shakes the field slam_shake; Cerberus's three bites land bite_stagger_seconds apart. The Raccoon's trash flies lob_arc times higher and lob_flight times longer; the Cobra's shots take sniper_flight of the time, flat; the Camel's spit is spit_scale times as big; the Squirrel's pinecones are pellet_scale of a nut, pellet_stagger_seconds apart; the Orangutan's fruit bounces on bounce_seconds after it lands. Profile > Developer tools > Attack styles starts each animal's little fight over every showcase_seconds, its enemies biting at showcase_enemy_bite_pct; Slow plays it at showcase_slow_speed. The Falcon rises climb_pixels as it climbs away from a dive, stretched out with speed lines as it dives; the Owl leaves a ghostly owl_trail; the Harpy Eagle flies carry_lift of its height higher with its catch dangling below; a cracked animal shows a crack mark for as long as it lasts; the Condor grows feast_grow bigger for every fall it feasts on (but never past bodies.json limits: it grows into the room they leave it at the camera's zoom), a wisp flying into it over feast_seconds; the Dragon's burning line sweeps out over fire_reveal_seconds and flickers until it goes out. Specialists: the Pangolin curls into a scaly ball (scales colors), a flipped Tank lies upside down; the Seal flattens out on a slide with water streaks; the Kraken's tentacles (tentacle) reach out and slam, tentacle_stagger_seconds apart; the Eel's lightning (lightning) jumps from one to the next, crackling the hit before; the Gorilla's shockwave (shock) shakes the field shock_shake; the Red Panda rears up tall (panda ring); the Sloth's slow-motion zone (zone) is drawn on the ground round it, and shots into it take crawl_flight times as long.",
   "showcase_seconds": 7.0,
   "showcase_enemy_bite_pct": 25,
   "showcase_slow_speed": 0.3,
   "showcase_frail_hp": 0.15,
-  "sweep_seconds": 0.3,
   "pound_shake": 0.18,
   "shield_seconds": 0.45,
   "shell_width": 1.25,
@@ -478,9 +554,7 @@
   "bamboo_leaf": "#6fcf4a",
   "frost": "#9fe6ff",
   "shield": "#7fc8ff",
-  "hide": "#c9c3bd",
   "charge_dust": "#c9b08a",
-  "pack": "#ffd84a",
   "roar": "#ffc93c",
   "rage": "#ff5a3c",
   "pounce": "#ff9a2e",
@@ -680,14 +754,7 @@
   "range_full_tiles": 10.0
  },
  "elements": {
-  "_note": "The element looks every attack and ability effect is built from (docs/ART_DIRECTION.md, effects; fx_layer.gd \"blast\" and \"linger\", battle_field.gd _blast). An impact has three phases: the build-up on the animal (style_look.gd, gathering the element's particles onto it), the impact in layers (a white-hot core flash, the element's glow swelling, a shockwave ring racing out, the element's bits flying out of it: shards, flames, leaves, rocks, drops, stars, wisps, streaks, bolts, sparks; with its particles), and the fade (\"linger\": a stain of the glow on the ground with a few bits settled in it, flickering out over linger_seconds). Each element: core, glow and dark colors, its bits and its particle. style_elements: the element of each attack style (styles.json kinds); plain hits use \"impact\". A Mythic's big burst (blast_bits_big bits, blast_rings_big rings, blast_seconds_big long, a blast_shake shake) against a normal one (blast_bits, blast_seconds). In a crowded fight bits are halved (fx_layer crowded).",
-  "impact": {
-   "core": "#ffffff",
-   "glow": "#fff1c0",
-   "dark": "#c8a060",
-   "bits": "spark",
-   "particle": "spark"
-  },
+  "_note": "The element looks every attack and ability effect is built from (docs/ART_DIRECTION.md, effects; fx_layer.gd \"blast\" and \"linger\", battle_field.gd _blast). An impact has three phases: the build-up on the animal (style_look.gd, gathering the element's particles onto it), the impact in layers (a white-hot core flash, the element's glow swelling, a shockwave ring racing out, the element's bits flying out of it: shards, flames, leaves, rocks, drops, stars, wisps, streaks, bolts, sparks; with its particles), and the fade (\"linger\": a stain of the glow on the ground with a few bits settled in it, flickering out over linger_seconds). Each element: core, glow and dark colors, its bits and its particle. style_elements: the element of each attack style (styles.json kinds), for its ability moments; a blow itself shows a toy impact picture instead (\"impacts\"). A Mythic's big burst (blast_bits_big bits, blast_rings_big rings, blast_seconds_big long, a blast_shake shake) against a normal one (blast_bits, blast_seconds). In a crowded fight bits are halved (fx_layer crowded).",
   "fire": {
    "core": "#fff6d0",
    "glow": "#ff8a2a",

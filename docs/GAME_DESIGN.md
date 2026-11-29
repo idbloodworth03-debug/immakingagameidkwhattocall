@@ -157,12 +157,23 @@ sprites: a band round the picture). Under its feet there's only a thin
 oval in the team's color, smaller than the animal (`characters`
 team_ring_size). Health bars are as wide as their animal (within limits),
 show once it's hurt and fade when it hasn't been hit for a while. Damage
-numbers are small and only for strong hits (a fifth or more of the target's
-health; smaller hits add to a number already showing), never bigger than
-the animal that struck. Each squad's flag carries its class badge (the
+numbers are only for strong hits (a fifth or more of the target's
+health; smaller hits add to a number already showing), over the hurt
+animal's head, never bigger than the animal that struck. Each squad's flag carries its class badge (the
 class's color and icon, as on the cards). Every shot trails a short streak in
-the shooter's team color with a ring of it round the shot, and its landing
-sparks take the color too, so you can see who's shooting at whom.
+the shooter's team color with a ring of it round the shot, so you can see
+who's shooting at whom.
+
+**Where a blow lands** (`impacts` in `feel.json`): one chunky toy picture
+with a thick dark outline pops on the target's side toward the attacker,
+in the attack's own kind (claws rake, jaws snap shut, a stomp or slam
+bursts in a starburst with dust puffs along the ground, a thrown thing
+lands as a twinkle and puffs, spit splats, anything else a starburst), and
+is gone in about 150 ms, so the attacker's swing reads through it. Each
+kind has its own hit sound. Strong hits add a few dust puffs, big hits and
+knockouts a starburst behind; only heavy blows shake the field, along the
+blow. Damage numbers pop over the hurt animal's head, bold, in a thick
+dark outline.
 
 **See what a squad is doing:** a quick tap on a squad's banner, or on one
 of its animals, picks it: its animals glow (a soft pulsing glow on the
@@ -174,9 +185,9 @@ animal's info, and while a tool is being aimed a tap is the tool's.
 
 **Less noise where the fighting is thick** (`crowd` in `feel.json`): where
 6 or more animals stand close together (within about 2 tiles), only big
-hits and knockouts always show their sparks and damage number; a strong
+hits and knockouts always show their impact and damage number; a strong
 hit shows while no other number is up in that spot; smaller hits there
-keep quiet (no sparks, no new number; they still add to a number already
+keep quiet (no impact, no new number; they still add to a number already
 showing, and still flash the animal and drop its health bar). So who's
 fighting whom, the big hits and the defeats stay easy to see. Everywhere
 else hits show as ever.
@@ -587,10 +598,10 @@ smallest size). The rows spread wider and deeper with it, and the camera
 keeps framing the animals (the arena picture grows with the field, and
 mirrored copies of its edges fill a tall screen). Big fights also keep their effects in
 check (`crowd` in `feel.json`). From 24 animals on the field:
-- only so many hit sparks and damage numbers show at once, and the biggest
+- only so many hit impacts and damage numbers show at once, and the biggest
   hits take the place of the smallest;
 - bursts use half their particles;
-- ordinary hits skip their claw and bite marks;
+- fewer impact pictures stay on the screen at once;
 - the animals use a plain look that draws faster.
 
 **How animals behave:**
@@ -643,7 +654,7 @@ in a little fight (with a Slow button).
   - **Giant Panda**, "Sits down for a bamboo snack heal.": once a fight, at
     half health, it sits for 2 s munching bamboo and heals 35%.
   - **Hippopotamus**, "Thick hide bites back at attackers.": 15% of every
-    bite it takes goes back to the biter, with a ripple and a spray of sparks.
+    bite it takes goes back to the biter, a starburst popping on the biter.
   - **Asian Elephant**, "Shields the friends right behind it.": a shot at a
     teammate just behind it hits the Elephant instead, a blue shield
     flashing up.

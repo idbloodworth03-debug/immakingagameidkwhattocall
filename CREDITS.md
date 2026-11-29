@@ -22,6 +22,9 @@ The roster's toy-style animals are our own: built by `tools/toys/` in a flat
 toy style, with the art packs as reference for the style only (no pack mesh
 is copied; their files are in `art_sources/own/`).
 
+The impact pictures where blows land (`game/art/fx/`) are our own, drawn in
+code by `tools/make_fx_art.py`.
+
 ## Icons
 
 Tool, emote and interface icons (and stand-in animal icons) are from **[game-icons.net](https://game-icons.net)**,

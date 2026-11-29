@@ -329,10 +329,29 @@ the Lion's roar and the Unicorn's beam, water for the Kraken and the
 Seal, lightning for the Eel and the Macaw's crack, earth for the charges,
 slams and digs, nature for the Panda and the Turtle, venom, wind for the
 birds' strikes, dark for the Condor's feast and the Kraken's ink, stink
-for the Skunk), and plain hits get a small "impact" burst. A Mythic's
+for the Skunk). A Mythic's
 burst is the big one: two shockwave rings, twice the bits, longer, and a
-shake; a slam, a charge's end and a flip get the big one too. In a crowded
+shake; a charge's end and a flip get the big one too. In a crowded
 fight the bits are halved. Numbers: `feel.json` "elements".
+
+**The impact pass** (after the attack engine): the blows themselves no
+longer burst in see-through layers. White sweep arcs, double slash lines,
+glow and flash discs, rings, stains and bright round blobs buried the
+attacker's swing and read as debug lines next to the chunky outlined toy
+animals. Now a blow lands as one opaque toy picture with a thick dark ink
+outline (`game/art/fx/`, drawn by `tools/make_fx_art.py`: a 9-point
+starburst in orange, yellow and cream; three tapered claw slashes; two
+jaws of big teeth snapping shut; a dust cloud of round blobs; a splat of
+green goo; a 4-point twinkle), chosen by the attack style that struck
+(swipes, rakes and dives claw; bites bite; stomps, slams, charges, pounds
+and handstands burst with dust puffs along the ground; throws and lobs land
+as a twinkle and puffs; spit splats; anything else a starburst). It pops on
+the target's side toward the attacker on the contact frame (0.7, 1.12, 1.0),
+holds two frames and shrinks away over five (about 150 ms), so the swing is
+seen through the hit. Strong hits add a few puffs, big hits and knockouts a
+starburst behind. The pictures are drawn as textures, each kind in one
+batch. Abilities keep their element bursts. Numbers: `feel.json`
+"impacts".
 
 **Personas, class by class** (after the effects pass; `motion.py`
 PERSONAS, picked in `movie.json` "motion"): each animal gets its own idle,
@@ -490,8 +509,8 @@ of their rendered frames (`game/scripts/fx/`):
 - Acting (`unit_view.gd`, `unit_face.gd`, numbers in `feel.json` "acting"): each class moves its own way (Tanks plod with a thump and a puff of dust at each step; Tank Destroyers lean in, crouch and pounce; Ranged kick back on every shot; fliers bob, swoop, bank into turns and dive in and pull back up). Animals blink, fidget now and then (a rendered look-around and head shake), alternate two attacks if they're common, flinch and bounce when hit, wobble when stunned, move in slow motion when slowed, sweat when nearly beaten, trip now and then, look smug after a knockout and celebrate when their herd wins (a rendered victory). Faces are drawn over the rendered eyes (where they are in each frame comes from the sprite sheet): a squint on the wind-up, wide eyes when hit, dizzy swirls when stunned or knocked out, drowsy lids when slowed, happy eyes when celebrating. A knockout poofs, or bounces off the screen with a spin. Every animal has a rendered fidget and eye data, and Common animals a second attack; Stun animals have a rendered wind-up for the blow that stuns (a chest beat, a hiss, a roar). Brown Bear, Lion and Peregrine Falcon also have a rendered victory; the rest celebrate with bounces and a spin through their drawn directions. Specialist traits act in the game: Burrow animals sink into the ground and pop out with a boing, Splash animals belly-flop with a splash ring, Slow animals wind up with a lazy yawn. Body plans walk their own way (fish wiggle, upright animals waddle, snakes ripple, frogs bound, seals slide).
 - Choreography (`feel.json` "choreography"): a fight opens with both herds hopping into place and a bouncy FIGHT! banner; the fight itself plays `fight_speed` times as fast as the rules run it (1.35: everything in it quickens alike, the animations with it); a dragging ending with few animals left gradually plays faster still (never changing what happens); the last knockout plays in slow motion with a push-in, then the winners celebrate and the score pops up. Health bars show once an animal is hurt and fade away when it hasn't been hit for a while.
 - Sprite sheets (version 3) crop each animation to its own frame size, so a big pose doesn't make every frame bigger, and pack frames tightly; the unused death frames are left out.
-- Hits land on the strike: the fight deals a hit, the attacker's wind-up plays (started then if none was showing), a shot flies if it's thrown, and only then do the flash, sparks, number, health-bar drop and any knockout show.
-- Effects (`fx_layer.gd`, `particle_layer.gd`): hit sparks, hit-stop and screen shake on big hits and knockouts only, bouncy damage numbers, chunky health bars with a delayed "damage taken" bar, glowing projectile trails, sparkles, stars, puffs, confetti and coins.
+- Hits land on the strike: the fight deals a hit, the attacker's wind-up plays (started then if none was showing), a shot flies if it's thrown, and only then do the flash, the impact picture, number, health-bar drop and any knockout show.
+- Effects (`fx_layer.gd`, `particle_layer.gd`): toy impact pictures where blows land (`feel.json` "impacts"), screen shake along heavy blows only, bouncy damage numbers over the head in a thick outline, chunky health bars with a delayed "damage taken" bar, glowing projectile trails, sparkles, stars, puffs, confetti and coins.
 - The arena is toned down a little (`ground.gdshader`) so the animals pop, with drifting cloud shadows, swaying grass and petals, leaves or snow to suit it.
 - Every number is in `game/data/feel.json`.
 

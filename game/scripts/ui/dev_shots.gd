@@ -6,7 +6,9 @@ extends Node
 ## DEV_SHOT_FROM seconds after the game starts (default 0), one every
 ## DEV_SHOT_EVERY seconds (default 1; 0: every frame), DEV_SHOT_COUNT of
 ## them (default 20), as shot_<number>_<seconds>_<engine ms>.png; then the game quits
-## (DEV_SHOT_QUIT=0 keeps it running). DEV_TAPS taps the screen on the way
+## (DEV_SHOT_QUIT=0 keeps it running). DEV_SHOT_STATS=1 also notes what each
+## frame cost to draw (draw calls, objects, primitives) in stats.txt there,
+## one line a shot. DEV_TAPS taps the screen on the way
 ## ("2.0:360,300;3.5:120,900": at those seconds, at those game pixels; a
 ## third number holds the press that many seconds: "2.0:360,300:1.5"), to
 ## open a popup, change tab or hold a card for its info before a shot.
@@ -57,6 +59,15 @@ func _process(delta: float) -> void:
 	var image := get_viewport().get_texture().get_image()
 	# (The engine clock in the name too, to match a TRACK line of the field.)
 	image.save_png("%s/shot_%03d_%06.2f_%d.png" % [dir, _taken, _age, Time.get_ticks_msec()])
+	if OS.get_environment("DEV_SHOT_STATS") == "1":
+		# What drawing that frame cost (the frame before this one, as the
+		# renderer counts it), one line a shot in stats.txt.
+		var line := "%03d draw_calls=%d objects=%d primitives=%d" % [_taken, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+			Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
+		var notes := FileAccess.open(dir + "/stats.txt", FileAccess.READ_WRITE if FileAccess.file_exists(dir + "/stats.txt") else FileAccess.WRITE)
+		if notes != null:
+			notes.seek_end()
+			notes.store_line(line)
 	if _taken >= count and quit:
 		get_tree().quit()
 

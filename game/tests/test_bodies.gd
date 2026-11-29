@@ -48,6 +48,10 @@ func test_every_animal_has_a_footprint_and_a_reach() -> void:
 
 
 func _fight(seed_value: int) -> Dictionary:
+	# The views' own small variety (pace, follow, when a blow lands within
+	# its jitter) draws from the global random numbers: seeded too, so the
+	# same fight measures the same every run.
+	seed(seed_value)
 	var levels := {}
 	for id in GameData.card_order:
 		levels[id] = GameData.start_level(GameData.cards[id].rarity)

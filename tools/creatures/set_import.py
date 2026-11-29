@@ -61,6 +61,9 @@ for path in glob.glob(os.path.join(ROOT, "models", "*.glb.import")) + glob.glob(
     new = text
     for key, value in MODEL.items():
         shown = ("true" if value else "false") if isinstance(value, bool) else str(value)
+        if key == "animation_fps":
+            new = re.sub(r"animation/fps=[\d.]+", "animation/fps=%s" % shown, new)
+            continue
         new = re.sub(r"meshes/%s=\w+" % key, "meshes/%s=%s" % (key, shown), new)
     if new != text:
         open(path, "w").write(new)

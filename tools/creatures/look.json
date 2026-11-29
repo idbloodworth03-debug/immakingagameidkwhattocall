@@ -256,9 +256,10 @@
       "ensure_tangents": false,
       "generate_lods": false,
       "create_shadow_meshes": false,
-      "light_baking": 0
+      "light_baking": 0,
+      "animation_fps": 60
     },
-    "_models_note": "The 3D viewer's models (art/models/*.glb): no tangents (no normal maps), no LODs or shadow meshes (one animal, close up, no real lights), no light baking. Less to download and to keep in memory.",
+    "_models_note": "The 3D viewer's and the fights' models (art/models/*.glb, art/models/battle/*.glb): no tangents (no normal maps), no LODs or shadow meshes (no real lights), no light baking: less to download and to keep in memory. Their animations are kept at animation_fps keys a second (Godot re-samples them at that rate as it imports them: at 30 a fast blow lost its arc and most of its speed between keys).",
     "menu": {
    "mode": "lossy",
    "quality": 0.92,
@@ -276,7 +277,7 @@
   "model": {
     "_note": "The real-3D models for the animal viewer (export_gltf.py): about `triangles` triangles for the body, animations sampled at keys_per_second, and which animations (the viewer idles and plays the others when tapped). battle: the fights' lighter models (game/art/models/battle/): about `triangles` for the body, each eye, ear or claw cut to piece_triangles, every animation a fight plays, and models.json with each one's size in field tiles.",
     "triangles": 16000,
-    "keys_per_second": 30,
+    "keys_per_second": 60,
     "animations": [
       "idle",
       "fidget",

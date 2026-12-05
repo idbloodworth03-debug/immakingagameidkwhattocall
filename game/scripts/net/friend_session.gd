@@ -20,6 +20,9 @@ var host := false
 var mine: Dictionary = {}
 var theirs: Dictionary = {}
 var seed_value := -1
+## The kind of Draft Duel: "classic" or "turns" (Take Turns). The host's
+## choice, sent with the start.
+var mode := "classic"
 ## Why it can't go on, in words for the screen ("" while all is well).
 var problem := ""
 ## What arrived after the start (the friend's first moves), for the match.
@@ -27,9 +30,10 @@ var leftover: Array = []
 var _hello_sent := false
 
 
-func _init(line: FriendLink, hosting: bool, about_me: Dictionary) -> void:
+func _init(line: FriendLink, hosting: bool, about_me: Dictionary, play_mode := "classic") -> void:
 	link = line
 	host = hosting
+	mode = "turns" if play_mode == "turns" else "classic"
 	# (Through JSON and back, as the friend will see it: both phones then set
 	# up the match from exactly the same numbers.)
 	mine = JSON.parse_string(JSON.stringify(about_me))
@@ -87,6 +91,7 @@ func make_match() -> DraftMatch:
 		"levels": [_levels(sides[0]), _levels(sides[1])],
 		"pools": [_deck(sides[0]), _deck(sides[1])],
 		"banned": [],
+		"mode": mode,
 	}
 	return DraftMatch.new(seed_value, setup)
 
@@ -103,10 +108,11 @@ func _hear(m: Dictionary) -> void:
 				var rng := RandomNumberGenerator.new()
 				rng.randomize()
 				seed_value = rng.randi_range(1, 2000000000)
-				link.send({"t": "start", "seed": seed_value})
+				link.send({"t": "start", "seed": seed_value, "mode": mode})
 		"start":
 			if not host:
 				seed_value = int(m.get("seed", -1))
+				mode = "turns" if String(m.get("mode", "classic")) == "turns" else "classic"
 
 
 ## Card levels as whole numbers (they come over the line as JSON numbers).

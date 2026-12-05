@@ -411,6 +411,21 @@ func set_sort_choice(screen: String, key: String, desc: bool) -> void:
 		save()
 
 
+## The Draft Duel mode you play: "classic" (pick from your own options, at
+## the same time as your opponent) or "turns" (Take Turns: one shared row,
+## a pick each in turn, no ban phase). Hosting a friend uses it too.
+func draft_mode() -> String:
+	var settings: Variant = data.get("settings", {})
+	return "turns" if settings is Dictionary and String(settings.get("draft_mode", "")) == "turns" else "classic"
+
+
+func set_draft_mode(mode: String) -> void:
+	if not data.get("settings") is Dictionary:
+		data["settings"] = {}
+	data.settings["draft_mode"] = "turns" if mode == "turns" else "classic"
+	_changed()
+
+
 # --- Battles ---------------------------------------------------------------
 
 ## Updates trophies, stats and rewards after a battle. `outcome` is "win",

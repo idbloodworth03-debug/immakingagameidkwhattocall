@@ -268,6 +268,37 @@ empty for you to fill, and banned animals are crossed out. START (once all
 changes.
 Round 1 offers exactly those 8, and you pick 3 to start. From round 2 the
 options are 4 animals from your deck's 8 (the computer gets the same).
+
+### Take Turns
+
+A second way to play Draft Duel, chosen under the DRAFT DUEL button
+(**Classic** or **Take Turns**, remembered in the profile; `ModeSwitch`).
+Rules in `scripts/draft/draft_match.gd` (mode "turns"), numbers in
+`draft_rules.json` "turns". There's **no ban phase**: DRAFT DUEL goes
+straight to your deck.
+
+- **One shared row.** Both players pick from the same row of animals, made
+  from both decks together (topped up with the starting cards, then each
+  arena's, to 16 different animals, so two new players with the same deck
+  still have plenty). Round 1's row has 8 animals, later rounds' 4, rarer
+  ones less often.
+- **One pick at a time, in turn.** Snake order: first, second, second,
+  first, first, second (3 picks each). A coin flip decides who picks first
+  in round 1; after that the first pick goes to each player in turn.
+- **What one takes, the other can't.** An animal you take is yours for the
+  whole match: it's never offered to the other player again (the row is
+  only animals nobody has taken). More squads of it, or stars, are picks
+  from your own army, on your turn. On the row, your picks get a green
+  check and the other player's a red lock.
+- **Each pick has a clock** (`turn_seconds`, 15). The title says "Your
+  turn!" or "Their turn", and in place of the Fight! button a bar drains
+  with the seconds left (green, red for the last 5, gray on their turn; the
+  last 3 tick). When yours runs out, TIME'S UP! and the computer makes the
+  pick for you. The rival takes a second or two over each of its picks.
+- No taking picks back and no Ready: the fight starts once neither player
+  has a pick left (a player with nothing left to pick is skipped).
+- No tools are offered in Take Turns. Against a rival it counts for
+  trophies like a Classic match; with a friend, the host chooses the mode.
 Every card
 fights at its level. The computer opponent builds its own deck of 8 from the
 animals unlocked up to its arena (topped up to 8 from the starting cards in
@@ -929,7 +960,9 @@ as a guide.
 friend on another phone, just for fun: no trophies, gold or cages. One of you
 taps **Host a Game** and gets a 4-digit code; the other taps **Join a Game**
 and types it in on a keypad. You each pick from your own deck at your own card
-levels; there's no ban phase. Each of you sees the match from your own side:
+levels; there's no ban phase. The host chooses Classic or Take Turns (the
+same switch as on the Battle tab); in Take Turns you share one row and take
+turns, as above. Each of you sees the match from your own side:
 your army at the bottom in your color, the friend shown with their player icon
 and banner.
 

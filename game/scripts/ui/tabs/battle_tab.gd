@@ -3,7 +3,9 @@ extends Control
 ## your arena (SquadStage: your deck's animals as live toys; tap one and it
 ## celebrates), your trophies toward the next arena (tap for the Trophy
 ## Road), the Draft Duel button (it opens the bans first once you own enough
-## animals, then your deck), Play a Friend, and the four cage slots. Sizes: feel.json "menu".
+## animals, then your deck; Take Turns has no bans), which Draft Duel you
+## play (ModeSwitch: Classic or Take Turns), Play a Friend, and the four cage
+## slots. Sizes: feel.json "menu".
 
 const DECK_SCENE := "res://scenes/deck.tscn"
 const BAN_SCENE := "res://scenes/ban.tscn"
@@ -44,12 +46,13 @@ func _ready() -> void:
 	battle.add_theme_constant_override("icon_max_width", 92)
 	battle.add_theme_constant_override("h_separation", 10)
 	battle.add_theme_constant_override("outline_size", 12)
-	# Every match starts with the bans (once you own enough animals), then
-	# your deck of 8 (filled with your last one).
+	# Every match starts with the bans (once you own enough animals; not
+	# taking turns), then your deck of 8 (filled with your last one).
 	battle.pressed.connect(func() -> void:
 		MatchPlan.clear()
 		var owned := GameData.card_order.filter(func(id): return Profile.has_card(id) and not GameData.is_tool(id)).size()
-		Transition.go(BAN_SCENE if BanPhase.unlocked(owned) else DECK_SCENE))
+		var bans := BanPhase.unlocked(owned) and Profile.draft_mode() != "turns"
+		Transition.go(BAN_SCENE if bans else DECK_SCENE))
 	battle.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(battle)
 	# A gentle pulse so the main button invites a tap.
@@ -59,7 +62,8 @@ func _ready() -> void:
 	var seconds := Feel.num("ui", "breathe_seconds", 1.8) / 2.0
 	pulse.tween_property(battle, "scale", Vector2(breathe, breathe), seconds).set_trans(Tween.TRANS_SINE)
 	pulse.tween_property(battle, "scale", Vector2.ONE, seconds).set_trans(Tween.TRANS_SINE)
-	column.add_child(UIKit.label("Pick 3 a round from your deck. First to 4 wins.", 22, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
+	# Classic or Take Turns, and what it is.
+	column.add_child(ModeSwitch.make())
 	# A Draft Duel against a friend on another phone (FriendScreen).
 	var friend := UIStyle.button("Play a Friend", "secondary", "tab_clan", -1, "small")
 	friend.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

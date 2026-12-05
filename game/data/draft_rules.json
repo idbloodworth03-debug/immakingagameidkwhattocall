@@ -27,6 +27,15 @@
     "luck_easy": 4.0,
     "luck_hard": 1.0
   },
+  "turns": {
+    "_note": "Take Turns, a Draft Duel mode with no ban phase (scripts/draft/draft_match.gd): both players pick from one shared row, one pick at a time, each with turn_seconds to choose (when time runs out, the computer makes the pick for them). An animal one player takes is theirs for the match: it's never offered to the other again (more squads of it, or stars, are picks from your own army, on your turn). The row has row_first animals in round 1 and row after, from both decks together (topped up with the starting cards, then each arena's, to pool_min different animals), never one already taken. The picks go in `order` (0: whoever picks first this round, 1: the other; then turn about); a coin flip decides who picks first in round 1, then each player picks first in turn. A player with nothing left to pick is skipped, and once neither has, the fight starts. The computer opponent takes bot_turn_seconds (from, to) to make its pick. No tools are offered in Take Turns.",
+    "turn_seconds": 15,
+    "row_first": 8,
+    "row": 4,
+    "pool_min": 16,
+    "order": [0, 1, 1, 0, 0, 1],
+    "bot_turn_seconds": [1.0, 2.2]
+  },
   "rarity_weights": {
     "common": 55,
     "rare": 27,

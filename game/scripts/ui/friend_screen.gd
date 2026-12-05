@@ -5,6 +5,7 @@ extends Control
 ## The two phones find each other (PeerLink), say hello (FriendSession: who
 ## they are, their decks, the same build of the game), and both go to the
 ## match (DraftScreen picks the session up). Just for fun: no trophies.
+## The host chooses which Draft Duel (ModeSwitch: Classic or Take Turns).
 ##
 ## Sizes: feel.json "friend".
 
@@ -15,7 +16,7 @@ const C := "friend"
 ## For testing (the website opened with ?friend=host or ?friend=join,
 ## dev tools on; main_menu.gd): {"mode": "host"|"join", "code", "auto"}:
 ## hosts or joins that code at once, and (auto) the computer plays the
-## match for you.
+## match for you; "play": the Draft Duel to host ("classic" or "turns").
 static var dev: Dictionary = {}
 
 var _session: FriendSession = null
@@ -126,9 +127,13 @@ func _big_button(text: String, kind: String, icon_key: String, on_press: Callabl
 	return button
 
 
-## Host or join.
+## Host (in the Draft Duel chosen above it) or join.
 func _show_choice(problem := "") -> void:
 	_clear()
+	_body.add_child(ModeSwitch.make("small"))
+	var gap0 := Control.new()
+	gap0.custom_minimum_size.y = 12
+	_body.add_child(gap0)
 	_body.add_child(_big_button("Host a Game", "primary", "tab_clan", func() -> void: _host()))
 	_body.add_child(_text("You get a code to tell your friend.", "body", UIStyle.color("text")))
 	var gap := Control.new()
@@ -164,6 +169,7 @@ func _show_code(code: String) -> void:
 	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_body.add_child(chip)
 	_body.add_child(_text("Tell your friend this code. They tap Join a Game and type it in.", "body", Color.WHITE))
+	_body.add_child(_text(String(ModeSwitch.NAMES.get(_session.mode, "Classic")), "large", UIStyle.color("gold")))
 	_waiting_label = _text("", "large", Color.WHITE)
 	_waiting_text = "Waiting for your friend"
 	_body.add_child(_waiting_label)
@@ -269,7 +275,8 @@ func _show_typed() -> void:
 func _host(code := "") -> void:
 	_tries += 1
 	_link = PeerLink.host(code if code != "" else PeerLink.new_code())
-	_session = FriendSession.new(_link, true, FriendSession.about_me())
+	var mode := String(_dev.get("play", ""))
+	_session = FriendSession.new(_link, true, FriendSession.about_me(), mode if mode != "" else Profile.draft_mode())
 	_show_code(_link.code)
 
 

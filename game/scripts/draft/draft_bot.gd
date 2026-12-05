@@ -104,9 +104,12 @@ func _lean(trait_name: String) -> float:
 # --- Picking -------------------------------------------------------------------
 
 ## Makes one pick (the one it wants most), or says it's ready when it has
-## none left. Call it again until it's ready.
+## none left. Call it again until it's ready. In Take Turns, only on its
+## turn (the match starts the fight itself).
 func pick() -> void:
 	if duel.phase != "pick" or duel.ready[team]:
+		return
+	if duel.taking_turns() and duel.turn != team:
 		return
 	if not duel.has_any_pick(team):
 		duel.set_ready(team)

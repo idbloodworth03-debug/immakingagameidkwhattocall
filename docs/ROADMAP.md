@@ -56,6 +56,7 @@
 - [x] New players start with 5 cards from four classes plus a tool; small saves are topped up
 - [x] Big herds: the field grows and the camera zooms out, rows spread out without overlapping, effects are capped (biggest hits first), and the fight was made cheaper (draw calls in the biggest fight down from about 600 to under 200)
 - [x] The computer picks by counters and what its herd lacks (all five classes and tools get picked) and can't see your picks before the fight
+- [x] Take Turns: a second Draft Duel mode with no ban phase: one shared row, a pick each in turn on a 15-second clock, and an animal one player takes is theirs for the match (against rivals and friends)
 - [ ] Polish pass: smooth characters (new render pipeline; 3D models in battle; every card portrait re-rendered), bold solid colors (done), hold for info everywhere (done), a 3D animal viewer (done), arenas full of life (done)
 - [x] 3D animals in battle and everywhere they move: real 3D models instead of sprites (smooth on iPhone)
 - [ ] Painted portraits for the Rival Rangers (they're drawn in code for now)

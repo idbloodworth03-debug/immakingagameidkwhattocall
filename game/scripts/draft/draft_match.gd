@@ -25,6 +25,14 @@ extends RefCounted
 ##   Result: the herd that outlasts the other wins the round (at the bell,
 ##   the one with more of itself left).
 ##
+## Take Turns (mode "turns", draft_rules.json "turns"; no ban phase): the
+## two players pick from one shared row instead, one pick at a time, in turn
+## (snake order: first, second, second, first, first, second), and an animal
+## one player takes is theirs for the match: it's never offered to the other
+## again. Upgrades and more squads of an animal in your own army are picks
+## too, on your turn. No taking picks back, and no Ready: the fight starts
+## once neither player has a pick left.
+##
 ## Like BattleSim, a match plays out the same way for the same seed and the
 ## same actions.
 
@@ -32,6 +40,8 @@ const NO_WINNER := -1
 
 var rules: Dictionary
 var sim: BattleSim
+## "classic", or "turns" (Take Turns).
+var mode := "classic"
 var rng := RandomNumberGenerator.new()
 ## "pick", "fight", "round_over" or "over".
 var phase := ""
@@ -92,15 +102,27 @@ var _dice := [RandomNumberGenerator.new(), RandomNumberGenerator.new()]
 ## at the same tick on both phones (later(team, kind, args)). Held weakly
 ## (watch()), as the watcher holds the match.
 var _watcher: WeakRef = null
+## Take Turns: whose turn it is to pick (0 or 1; -1 while nobody is picking).
+var turn := -1
+## Take Turns: who picks first this round (a coin flip in round 1, then
+## each player in turn).
+var first_picker := 0
+## Take Turns: which player each taken animal belongs to (card id -> team).
+var claimed := {}
+## Take Turns: the animals the shared row comes from (both decks, topped up).
+var shared_pool: Array = []
+var _turn_step := -1
+var _row_dice := RandomNumberGenerator.new()
 
 
 ## `setup` may hold "levels" (two dictionaries of card id -> level; a card
 ## not listed fights at its rarity's starting level), "pool" (the card ids
 ## both players draw from) or "pools" (one list per player), and "banned"
-## (animals nobody may use this match).
+## (animals nobody may use this match), and "mode" ("classic" or "turns").
 func _init(seed_value: int, setup: Dictionary = {}, draft_rules: Dictionary = {}) -> void:
 	rules = draft_rules if not draft_rules.is_empty() else GameData.draft_rules
 	rng.seed = seed_value
+	mode = "turns" if String(setup.get("mode", "classic")) == "turns" else "classic"
 	sim = BattleSim.new(setup.get("levels", [{}, {}]), seed_value)
 	var pool: Array = setup.get("pool", GameData.card_order)
 	var both: Array = setup.get("pools", [pool, pool])
@@ -112,6 +134,10 @@ func _init(seed_value: int, setup: Dictionary = {}, draft_rules: Dictionary = {}
 	fight_ticks = roundi(float(rules.fight_seconds) * sim.tps)
 	for team in 2:
 		_dice[team].seed = seed_value * 31 + team + 1
+	if taking_turns():
+		shared_pool = _shared_pool()
+		_row_dice.seed = seed_value * 31 + 7
+		first_picker = rng.randi_range(0, 1)
 	_start_round()
 
 
@@ -154,6 +180,16 @@ static func with_enough(cards: Array, draft_rules: Dictionary = {}) -> Array:
 
 func is_over() -> bool:
 	return phase == "over"
+
+
+## Take Turns (see the top).
+func taking_turns() -> bool:
+	return mode == "turns"
+
+
+## Take Turns' numbers (draft_rules.json "turns").
+func turn_rules() -> Dictionary:
+	return rules.get("turns", {})
 
 
 func max_rounds() -> int:
@@ -242,6 +278,11 @@ func take_events() -> Array:
 ## animal, as a group joining its army (see can_pick_upgrade for the other
 ## way to take one it already has).
 func can_pick(team: int, slot: int) -> String:
+	var wait := _turn_says(team)
+	return wait if wait != "" else _can_pick(team, slot)
+
+
+func _can_pick(team: int, slot: int) -> String:
 	if phase != "pick" or ready[team]:
 		return "Not now"
 	if picks_left[team] <= 0:
@@ -262,6 +303,11 @@ func can_pick(team: int, slot: int) -> String:
 ## Why `team` can't take option `slot` as an upgrade ("" if it can): only
 ## an animal already in its army that isn't fully trained, after round 1.
 func can_pick_upgrade(team: int, slot: int) -> String:
+	var wait := _turn_says(team)
+	return wait if wait != "" else _can_pick_upgrade(team, slot)
+
+
+func _can_pick_upgrade(team: int, slot: int) -> String:
 	if phase != "pick" or ready[team]:
 		return "Not now"
 	if picks_left[team] <= 0:
@@ -302,6 +348,7 @@ func pick(team: int, slot: int, replace := -1, upgrade := false) -> bool:
 		herds[team][at].stars = int(herds[team][at].stars) + 1
 		_picked(team, {"kind": "star", "id": card.id, "index": at, "slot": slot})
 		_moved(team, "pick", [slot, replace, upgrade])
+		_next_turn()
 		return true
 	if can_pick(team, slot) != "":
 		return false
@@ -311,6 +358,10 @@ func pick(team: int, slot: int, replace := -1, upgrade := false) -> bool:
 	var item: Dictionary = offers[team][slot]
 	var id: String = item.id
 	item.taken = true
+	if taking_turns():
+		# Theirs now, for the whole match.
+		item["by"] = team
+		claimed[id] = team
 	var made := {"kind": "animal", "id": id, "index": -1, "slot": slot}
 	if GameData.is_tool(id):
 		made.kind = "tool"
@@ -332,11 +383,17 @@ func pick(team: int, slot: int, replace := -1, upgrade := false) -> bool:
 			made.index = herds[team].size() - 1
 	_picked(team, made)
 	_moved(team, "pick", [slot, replace, upgrade])
+	_next_turn()
 	return true
 
 
 ## Why `team` can't upgrade herd animal `index` ("" if it can).
 func can_star(team: int, index: int) -> String:
+	var wait := _turn_says(team)
+	return wait if wait != "" else _can_star(team, index)
+
+
+func _can_star(team: int, index: int) -> String:
 	if phase != "pick" or ready[team]:
 		return "Not now"
 	if is_first_round():
@@ -358,12 +415,18 @@ func star(team: int, index: int) -> bool:
 	herds[team][index].stars = int(herds[team][index].stars) + 1
 	_picked(team, {"kind": "star", "id": herds[team][index].id, "index": index, "slot": -1})
 	_moved(team, "star", [index])
+	_next_turn()
 	return true
 
 
 ## Why `team` can't add another squad of herd animal `index` ("" if it
 ## can).
 func can_reinforce(team: int, index: int) -> String:
+	var wait := _turn_says(team)
+	return wait if wait != "" else _can_reinforce(team, index)
+
+
+func _can_reinforce(team: int, index: int) -> String:
 	if phase != "pick" or ready[team]:
 		return "Not now"
 	if is_first_round():
@@ -386,12 +449,13 @@ func reinforce(team: int, index: int) -> bool:
 	herds[team][index].squads = int(herds[team][index].get("squads", 1)) + 1
 	_picked(team, {"kind": "squad", "id": herds[team][index].id, "index": index, "slot": -1})
 	_moved(team, "reinforce", [index])
+	_next_turn()
 	return true
 
 
 ## Takes back the last pick this round.
 func undo(team: int) -> bool:
-	if phase != "pick" or ready[team] or _undo[team].is_empty():
+	if taking_turns() or phase != "pick" or ready[team] or _undo[team].is_empty():
 		return false
 	var state: Dictionary = _undo[team].pop_back()
 	herds[team] = state.herds
@@ -405,23 +469,83 @@ func undo(team: int) -> bool:
 	return true
 
 
-## True if `team` has anything left it could pick.
+## True if `team` has anything left it could pick (in Take Turns, on its
+## turn).
 func has_any_pick(team: int) -> bool:
 	if picks_left[team] <= 0:
 		return false
 	for slot in offers[team].size():
-		if can_pick(team, slot) == "" or can_pick_upgrade(team, slot) == "":
+		if _can_pick(team, slot) == "" or _can_pick_upgrade(team, slot) == "":
 			return true
 	for index in herds[team].size():
-		if can_star(team, index) == "" or can_reinforce(team, index) == "":
+		if _can_star(team, index) == "" or _can_reinforce(team, index) == "":
 			return true
 	return false
+
+
+## Take Turns: why `team` can't pick now because of whose turn it is.
+func _turn_says(team: int) -> String:
+	return "Not your turn" if taking_turns() and phase == "pick" and turn != team else ""
+
+
+## Take Turns: on to the next pick in the order (draft_rules.json "turns"
+## "order", then turn about), skipping a player with nothing left to pick;
+## once neither has, both are ready and the fight starts.
+func _next_turn() -> void:
+	if not taking_turns() or phase != "pick":
+		return
+	if not has_any_pick(0) and not has_any_pick(1):
+		turn = -1
+		for team in 2:
+			ready[team] = true
+			events.append({"type": "ready", "team": team})
+		_start_fight()
+		return
+	var order: Array = turn_rules().get("order", [0, 1])
+	while true:
+		_turn_step += 1
+		var nth: int = int(order[_turn_step]) if _turn_step < order.size() else _turn_step % 2
+		var who := first_picker if nth == 0 else 1 - first_picker
+		if has_any_pick(who):
+			turn = who
+			events.append({"type": "turn", "team": who})
+			return
+
+
+## Take Turns: the animals of both decks (each once), topped up with the
+## starting cards and then each arena's in turn to "pool_min" different
+## animals, so the row never runs dry too soon. The same on both phones.
+func _shared_pool() -> Array:
+	var out := []
+	for team in 2:
+		for id in pools[team]:
+			if not GameData.is_tool(id) and not out.has(id):
+				out.append(id)
+	var more: Array = GameData.progression.get("starting_cards", []).duplicate()
+	for arena in GameData.arenas.size():
+		more.append_array(GameData.cards_in_arena(arena))
+	for id in more:
+		if out.size() >= int(turn_rules().get("pool_min", 16)):
+			break
+		if GameData.cards.has(id) and not GameData.is_tool(id) and not banned.has(id) and not out.has(id):
+			out.append(id)
+	return out
+
+
+## Take Turns: a round's shared row: `count` different animals nobody has
+## taken yet (rarer ones less often).
+func _roll_row(count: int) -> Array:
+	var free: Array = shared_pool.filter(func(id): return not claimed.has(id))
+	var chosen := []
+	for i in mini(count, free.size()):
+		chosen.append(_weighted_pick(free, chosen, _row_dice))
+	return chosen.map(func(id): return {"id": id, "taken": false})
 
 
 ## Done picking (all picks made, or nothing left to pick). When both
 ## players are ready, the fight starts.
 func set_ready(team: int) -> bool:
-	if phase != "pick" or ready[team] or has_any_pick(team):
+	if taking_turns() or phase != "pick" or ready[team] or has_any_pick(team):
 		return false
 	ready[team] = true
 	events.append({"type": "ready", "team": team})
@@ -447,6 +571,8 @@ func _moved(team: int, kind: String, args: Array) -> void:
 
 
 func _save_undo(team: int) -> void:
+	if taking_turns():
+		return  # (no taking picks back)
 	_undo[team].append({"herds": herds[team].duplicate(true), "tools": tools[team].duplicate(),
 		"offers": offers[team].duplicate(true), "picks": picks_made[team].duplicate(true)})
 
@@ -454,6 +580,9 @@ func _save_undo(team: int) -> void:
 func _picked(team: int, made: Dictionary) -> void:
 	picks_left[team] -= 1
 	picks_made[team].append(made)
+	if taking_turns():
+		# (Picks are made in the open: each player sees the other's.)
+		herds_seen = herds.duplicate(true)
 	_lay_out_herds()
 	var event := made.duplicate()
 	event["type"] = "pick"
@@ -641,16 +770,29 @@ func _start_round() -> void:
 		picks_left[team] = int(rules.picks_per_round)
 		picks_made[team] = []
 		_undo[team] = []
+		if taking_turns():
+			continue
 		if is_first_round():
 			var animals: Array = pools[team].filter(func(id): return not GameData.is_tool(id))
 			offers[team] = animals.map(func(id): return {"id": id, "taken": false})
 		else:
 			offers[team] = _roll_offers(team)
+	if taking_turns():
+		# One row for both (the same cards: a card one takes is gone for the
+		# other), and the first pick goes to each player in turn.
+		var row := _roll_row(int(turn_rules().get("row_first" if is_first_round() else "row", 4)))
+		offers = [row, row]
+		if not is_first_round():
+			first_picker = 1 - first_picker
 	ready = [false, false]
 	herds_seen = herds.duplicate(true)
 	_lay_out_herds()
 	phase = "pick"
 	events.append({"type": "round", "round": round_number})
+	if taking_turns():
+		turn = -1
+		_turn_step = -1
+		_next_turn()
 
 
 func _end_round() -> void:

@@ -44,6 +44,11 @@ var done := 0.0:
 	set(value):
 		done = value
 		queue_redraw()
+## 0..1: taken by the other player (Take Turns): a red lock over it.
+var lost := 0.0:
+	set(value):
+		lost = value
+		queue_redraw()
 ## 0..1: a bright flash (a star added).
 var flash := 0.0:
 	set(value):
@@ -222,6 +227,16 @@ func _draw() -> void:
 		var check := UIKit.icon(GameData.ui_icon("check"))
 		if check != null:
 			draw_texture_rect(check, Rect2(c - Vector2(cr, cr) * 0.7, Vector2(cr, cr) * 1.4), false, Color(1, 1, 1, done))
+	if lost > 0.0:
+		# Taken by the other player: a red circle with a lock.
+		var c := rect.get_center()
+		var cr := minf(w, h) * 0.2 * (0.6 + 0.4 * lost)
+		draw_circle(c + Vector2(0, 3), cr + 3, Color(UIStyle.color("outline"), 0.4 * lost))
+		draw_circle(c, cr + 3, Color(UIStyle.color("outline"), lost))
+		draw_circle(c, cr, Color(UIStyle.color("enemy"), lost))
+		var lock := UIKit.icon(GameData.ui_icon("locked"))
+		if lock != null:
+			draw_texture_rect(lock, Rect2(c - Vector2(cr, cr) * 0.62, Vector2(cr, cr) * 1.24), false, Color(1, 1, 1, lost))
 
 
 func _draw_art(card: Dictionary, art: Rect2, is_tool: bool) -> void:

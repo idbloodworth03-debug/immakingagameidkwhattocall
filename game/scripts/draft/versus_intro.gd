@@ -64,7 +64,10 @@ func _build_rival() -> Control:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var arena := GameData.get_arena(int(rival.get("arena_index", 0)))
 	var friend: bool = rival.get("friend", false)
-	box.add_child(_outlined("FRIEND MATCH" if friend else String(arena.name).to_upper(), 22, Color.WHITE))
+	var where := "FRIEND MATCH" if friend else String(arena.name).to_upper()
+	if String(rival.get("mode", "")) == "turns":
+		where += "  ·  TAKE TURNS"
+	box.add_child(_outlined(where, 22, Color.WHITE))
 	if rival.get("boss", false):
 		var ribbon_style := UIKit.raised(UIKit.GOLD, 12, 6)
 		ribbon_style.content_margin_left = 22

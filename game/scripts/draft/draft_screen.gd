@@ -15,6 +15,13 @@ extends Control
 ## - Fight: the field, with the Rally button and your tools under it. Then
 ##   a quick result, and back to picking.
 ##
+## Take Turns (Profile.draft_mode(), or the host's choice against a friend;
+## DraftMatch mode "turns"): the options are one row both players share, a
+## pick each in turn. The title says whose turn it is, and in place of the
+## Fight! button a bar drains as the pick's time runs out (when yours does,
+## the computer picks for you). A card the other player took has a red lock
+## on it. No taking picks back: the fight starts after the last pick.
+##
 ## Almost no words anywhere: icons, numbers and stars do the talking. Sizes
 ## and timings: feel.json ("pick").
 
@@ -92,6 +99,14 @@ var _army_sort: SortBar
 ## an animal to upgrade it).
 var _army_view: BattleField
 var _fight_button: ChunkyButton
+## Take Turns: whose turn it is and the pick's clock (in place of Fight!).
+var _turn_bar: _TurnBar
+## Take Turns: seconds left on this pick's clock, and which pick it's for.
+var _turn_left := 0.0
+var _turn_key := ""
+var _ticked := 0
+## Take Turns: makes your pick when your time runs out.
+var _timeout_bot: DraftBot
 var _flying := {}
 var _tip: Control
 var _pick_key := ""
@@ -151,13 +166,22 @@ func _start_rival_match(auto: Dictionary) -> void:
 	opponent = MatchPlan.opponent if not MatchPlan.opponent.is_empty() else Opponents.next_for_player(_rng)
 	_banned = MatchPlan.banned.duplicate()
 	MatchPlan.clear()
+	# Take Turns has no ban phase (and for testing, ?mode=turns or classic).
+	var mode := String(auto.get("mode", Profile.draft_mode()))
+	if mode == "turns":
+		_banned = []
+	opponent["mode"] = mode
 	var mine: Array = DraftMatch.with_enough(Profile.get_deck().filter(func(id): return not _banned.has(id)) + Profile.owned_tools())
 	if String(auto.get("mine", "")) != "":
 		mine = DraftMatch.with_enough(_dev_ids(String(auto.mine)))
 	var theirs := _rival_pool(opponent, mine)
 	if String(auto.get("theirs", "")) != "":
 		theirs = DraftMatch.with_enough(_dev_ids(String(auto.theirs)))
-	duel = DraftMatch.new(_rng.randi(), {"levels": [Profile.card_levels(), _opponent_levels(theirs, Opponents.level_drop(opponent), mine)], "pools": [mine, theirs], "banned": _banned})
+	# (Taking turns, the rival can end up with any animal: its levels for
+	# all of them.)
+	var rival_cards: Array = theirs if mode != "turns" else GameData.card_order.filter(func(id): return not GameData.is_tool(id))
+	duel = DraftMatch.new(_rng.randi(), {"levels": [Profile.card_levels(), _opponent_levels(rival_cards, Opponents.level_drop(opponent), mine)],
+		"pools": [mine, theirs], "banned": _banned, "mode": mode})
 	# An art test (art_tests.json, dev shortcuts only) fights at the level of
 	# the animal it plays as.
 	duel.sim.level_art_tests()
@@ -177,6 +201,7 @@ func _start_friend_match(session: FriendSession, auto: Dictionary) -> void:
 	duel = session.make_match()
 	friend = FriendMatch.new(duel, me, session.link, session.leftover)
 	opponent = _friend_as_opponent(session.theirs)
+	opponent["mode"] = duel.mode
 	_banned = []
 	MatchPlan.clear()
 	if not auto.is_empty():
@@ -229,6 +254,7 @@ func _process(delta: float) -> void:
 		return
 	if friend != null and _friend_trouble():
 		return
+	_run_turn_clock(delta)
 	_opponent_moves(delta)
 	if duel.phase == "fight":
 		_run_fight(delta)
@@ -240,6 +266,7 @@ func _process(delta: float) -> void:
 		if key != _pick_key:
 			_pick_key = key
 			_refresh_pick()
+		_show_turn()
 	elif _view == "fight":
 		_refresh_actions()
 	_update_score()
@@ -389,6 +416,12 @@ func _build_pick_view() -> VBoxContainer:
 		_hide_tip()
 		duel.set_ready(me))
 	bottom.add_child(_fight_button)
+	_turn_bar = _TurnBar.new()
+	_turn_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_turn_bar.custom_minimum_size.y = UIStyle.num("button", "min_height", 88)
+	bottom.add_child(_turn_bar)
+	_fight_button.visible = not duel.taking_turns()
+	_turn_bar.visible = duel.taking_turns()
 	view.add_child(bottom)
 	return view
 
@@ -570,7 +603,7 @@ class _Pips:
 ## Changes whenever the pick view needs updating.
 func _pick_signature() -> String:
 	return str([duel.round_number, duel.picks_left[me], duel.picks_made[me].size(), duel.herds[me], duel.tools[me],
-		duel.offers[me].map(func(o): return o.taken), duel.ready, _flying.keys()])
+		duel.offers[me].map(func(o): return [o.taken, o.get("by", -1)]), duel.ready, _flying.keys(), duel.turn])
 
 
 ## The options as big cards: the whole deck in round 1 (a grid, in the
@@ -711,6 +744,10 @@ func _refresh_pick() -> void:
 	var left: int = duel.picks_left[me]
 	_pick_title.text = "Pick %d" % left if left > 0 and duel.has_any_pick(me) else "Ready!"
 	_pick_title.add_theme_color_override("font_color", UIStyle.color("text") if left > 0 else UIStyle.color("gold"))
+	if duel.taking_turns():
+		# Whose turn it is, big.
+		_pick_title.text = "Your turn!" if duel.turn == me else ("Their turn" if duel.turn == them else "Ready!")
+		_pick_title.add_theme_color_override("font_color", UIStyle.color("gold") if duel.turn != them else UIStyle.color("text"))
 	# (The cards are rebuilt for a new round's offers a frame after the
 	# round changes: only the ones with an offer behind them, until then.)
 	for slot in mini(_option_cards.size(), duel.offers[me].size()):
@@ -730,15 +767,26 @@ func _refresh_pick() -> void:
 			card.squad_tag = tag
 			card.animate(owned)
 			card.queue_redraw()
-		var done := 1.0 if item.taken else 0.0
+		# Taken: a check (yours), or a red lock (the other player's, taking
+		# turns).
+		var theirs: bool = item.taken and int(item.get("by", me)) == them
+		var done := 1.0 if item.taken and not theirs else 0.0
 		if card.done != done:
 			card.create_tween().tween_property(card, "done", done, 0.2)
+		var lost := 1.0 if theirs else 0.0
+		if card.lost != lost:
+			card.create_tween().tween_property(card, "lost", lost, 0.2)
+			if theirs:
+				UIKit.pop_in(card, 0.85, 0.25)
 		# Can't be picked right now: solid gray, like a disabled button (not
 		# see-through).
-		card.modulate = Color.WHITE if can or item.taken or not duel.has_any_pick(me) else Color(0.6, 0.63, 0.7)
+		var gray := Color(0.6, 0.63, 0.7)
+		card.modulate = Color.WHITE if (can or item.taken or not duel.has_any_pick(me)) and not theirs else gray
 	_refresh_slots()
 	_refresh_herd_row()
 	var done_picking: bool = not duel.has_any_pick(me)
+	_fight_button.visible = not duel.taking_turns()
+	_turn_bar.visible = duel.taking_turns()
 	_fight_button.disabled = duel.ready[me] or not done_picking
 	_fight_button.kind = "primary" if done_picking and not duel.ready[me] else "disabled"
 	_fight_button.set_label("Fight!")
@@ -756,7 +804,7 @@ func _refresh_slots() -> void:
 		if i < picks.size() and not _flying.has(i):
 			want = "%s:%s" % [picks[i].kind, picks[i].id]
 		var have := String(slot.get_meta("pick", ""))
-		var last: bool = i == picks.size() - 1 and not duel.ready[me]
+		var last: bool = i == picks.size() - 1 and not duel.ready[me] and not duel.taking_turns()
 		if want != have:
 			slot.set_meta("pick", want)
 			for child in slot.get_children():
@@ -1178,12 +1226,123 @@ class _CheckBadge:
 			draw_texture_rect(check, Rect2(c - Vector2(r, r) * 0.62, Vector2(r, r) * 1.24), false)
 
 
+# --- Taking turns ----------------------------------------------------------------
+
+## Take Turns: each pick has its own clock (draft_rules.json "turns"
+## turn_seconds), from when that turn starts on this phone, once the VS
+## screen has gone. When yours runs out, the computer picks for you. The
+## other player's clock runs on their side: the rival picks well within it,
+## and a friend's phone picks for them when theirs runs out.
+func _run_turn_clock(delta: float) -> void:
+	if not duel.taking_turns() or duel.phase != "pick":
+		_turn_key = ""
+		return
+	var key := "%d/%d/%d" % [duel.round_number, duel.turn, duel.picks_made[0].size() + duel.picks_made[1].size()]
+	if key != _turn_key:
+		_turn_key = key
+		_turn_left = float(duel.turn_rules().get("turn_seconds", 15))
+		_ticked = ceili(_turn_left)
+		if duel.turn == me and _score_bar.visible:
+			Sound.play("pop")
+		if bot != null and duel.turn == bot.team:
+			var wait: Array = duel.turn_rules().get("bot_turn_seconds", [1.0, 2.2])
+			_bot_wait = _rng.randf_range(float(wait[0]), float(wait[1]))
+	if not _score_bar.visible or duel.turn < 0:
+		return
+	_turn_left = maxf(0.0, _turn_left - delta)
+	if duel.turn != me:
+		return
+	# The last few seconds tick.
+	var whole := ceili(_turn_left)
+	if whole < _ticked:
+		_ticked = whole
+		if whole <= 3 and whole > 0:
+			Sound.play("tick")
+	if _turn_left <= 0.0:
+		_time_up()
+
+
+## Your time ran out: the computer makes your pick (the one it would make).
+func _time_up() -> void:
+	var choice := get_node_or_null("ArmyChoice")
+	if choice != null:
+		choice.queue_free()
+	_hide_tip()
+	if _timeout_bot == null:
+		_timeout_bot = DraftBot.new(duel, me, _rng.randi(), 0.5, {})
+	_timeout_bot.pick()
+	Sound.play("whoosh", -4.0)
+	_banner("TIME'S UP!", UIStyle.color("danger"), Feel.count("choreography", "war_horn_banner_size", 72))
+
+
+## The turn bar: whose turn, and how much of the pick's time is left.
+func _show_turn() -> void:
+	if not duel.taking_turns() or _turn_bar == null:
+		return
+	var total := float(duel.turn_rules().get("turn_seconds", 15))
+	if duel.phase != "pick" or duel.turn < 0:
+		_turn_bar.set_state("Fight!", 1.0, UIStyle.color("gold"))
+		return
+	var seconds := ceili(_turn_left)
+	if duel.turn == me:
+		_turn_bar.set_state("Your pick  ·  %d" % seconds, _turn_left / total,
+			UIStyle.color("danger") if _turn_left <= 5.0 else UIStyle.color("primary"))
+	else:
+		_turn_bar.set_state("Their pick  ·  %d" % seconds if seconds > 0 else "Their pick", _turn_left / total, UIStyle.color("disabled"))
+
+
+## A wide bar with a fill that drains, and words over it.
+class _TurnBar:
+	extends Control
+	var text := ""
+	var share := 1.0
+	var fill := Color.WHITE
+	var _label: Label
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_label = UIStyle.label("", "large", Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(_label)
+
+	func set_state(words: String, left: float, color: Color) -> void:
+		left = clampf(left, 0.0, 1.0)
+		if words == text and is_equal_approx(left, share) and color == fill:
+			return
+		text = words
+		share = left
+		fill = color
+		if _label != null:
+			_label.text = words
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := minf(size.y * 0.3, 26.0)
+		var back := StyleBoxFlat.new()
+		back.bg_color = UIStyle.color("panel_inset")
+		back.set_corner_radius_all(int(r))
+		back.border_color = UIStyle.color("outline")
+		back.set_border_width_all(4)
+		draw_style_box(back, Rect2(Vector2.ZERO, size))
+		if share > 0.0:
+			var bar := StyleBoxFlat.new()
+			bar.bg_color = fill
+			bar.set_corner_radius_all(int(r - 4.0))
+			var inner := Rect2(Vector2(5, 5), size - Vector2(10, 10))
+			inner.size.x = maxf(inner.size.y * 0.6, inner.size.x * share)
+			draw_style_box(bar, inner)
+
+
 # --- The opponent ----------------------------------------------------------------
 
 ## The opponent takes a moment over each pick, like a person would.
 func _opponent_moves(delta: float) -> void:
 	_bot_wait -= delta
-	if bot != null and duel.phase == "pick" and not duel.ready[bot.team] and _bot_wait <= 0.0:
+	# (Taking turns, the rival waits for the VS screen to go, so you see its
+	# picks.)
+	var seen: bool = _score_bar.visible or not duel.taking_turns()
+	if bot != null and duel.phase == "pick" and not duel.ready[bot.team] and _bot_wait <= 0.0 and seen:
 		bot.pick()
 		var gap := _size("bot_pick_seconds", Vector2(0.4, 0.8))
 		_bot_wait = _rng.randf_range(gap.x, gap.y)

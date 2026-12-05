@@ -92,6 +92,7 @@ func _ready() -> void:
 ## the popup after a match (loss, draw, boss, arena),
 ## with ?arttest=1 to the art tests beside our animals (ArtTestScreen),
 ## with ?friend=host or ?friend=join (&code=1234) to Play a Friend,
+## (&mode=turns or classic: which Draft Duel; the host's is the match's),
 ## with ?army=1 to the Big army test, and with ?fight=<seed> to a real
 ## Draft Duel the computer plays for you (&mine=, &theirs=, &sizes=1):
 ## for checking a new model on a phone, or for screenshots. On a computer
@@ -127,7 +128,7 @@ func _open_dev_shortcut() -> void:
 		# Play a Friend at once: ?friend=host or ?friend=join, with &code=1234
 		# (&auto=1: the computer plays the match for you; &signal= a test
 		# signaling server, PeerLink).
-		FriendScreen.dev = {"mode": friend, "code": _query("code"), "auto": _query("auto") == "1"}
+		FriendScreen.dev = {"mode": friend, "code": _query("code"), "auto": _query("auto") == "1", "play": _query("mode")}
 		Transition.go.call_deferred("res://scenes/friend.tscn")
 		return
 	var fight := _query("fight")
@@ -139,8 +140,11 @@ func _open_dev_shortcut() -> void:
 		# &slow=1 plays it in slow motion (styles showcase_slow_speed; or
 		# &slow=0.1, that fraction of full speed), for frame-by-frame shots.
 		# &herds=id*2,id|id,id*3 skips the picks: the first fight with those
-		# herds ("id*2": two squads of it) at once.
+		# herds ("id*2": two squads of it) at once. &mode=turns plays Take
+		# Turns (or classic).
 		DraftScreen.dev_auto = {"seed": fight.to_int(), "mine": _query("mine"), "theirs": _query("theirs"), "sizes": _query("sizes") == "1", "track": _query("track"), "slow": _slow_of(_query("slow")), "herds": _query("herds")}
+		if _query("mode") != "":
+			DraftScreen.dev_auto["mode"] = _query("mode")
 		Transition.go.call_deferred("res://scenes/draft.tscn")
 		return
 	var show := _query("showcase")

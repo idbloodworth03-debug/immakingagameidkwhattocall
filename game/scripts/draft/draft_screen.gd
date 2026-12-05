@@ -1,7 +1,10 @@
 class_name DraftScreen
 extends Control
 ## Draft Duel against a Rival Ranger (the rules are in DraftMatch): best of
-## 7, first to 4 round wins.
+## 7, first to 4 round wins. Or against a friend on another phone
+## (FriendSession, from the friend screen): the same match runs on both
+## phones (FriendMatch keeps them in step), and the friend who joined plays
+## side 1 (`me`), seen from their own side like any match.
 ##
 ## Each round has two views under the score bar:
 ## - Pick: "Pick 3" with three slots, the options as big cards (in round 1,
@@ -34,6 +37,17 @@ var _auto_wait := 0.0
 var _auto_log := 0.0
 var _dev_slow := 0.0  # &slow=: the fights play at this share of full speed (picks at full speed)
 var opponent: Dictionary = {}
+## Playing a friend: the match on the other phone, kept in step (null
+## against a rival). `me` is the side this phone plays (the host plays side
+## 0), `them` the other side.
+var friend: FriendMatch = null
+var me := 0
+var them := 1
+## How long the match has been waiting for the friend's phone, and the
+## note that says so.
+var _waited := 0.0
+var _wait_note: Control
+var _friend_gone := false
 
 var _rng := RandomNumberGenerator.new()
 var _accumulator := 0.0
@@ -55,7 +69,7 @@ var _score_bar: Control
 var _score_label: Label
 var _my_pips: _Pips
 var _their_pips: _Pips
-var _rival_portrait: RangerPortrait
+var _rival_portrait: Control
 var _rival_check: Control
 var _shown_wins := [0, 0]
 var _most_behind := 0
@@ -100,6 +114,35 @@ func _ready() -> void:
 	dev_auto = {}
 	if not auto.is_empty():
 		_rng.seed = int(auto.get("seed", 1))
+	var session := FriendSession.current
+	FriendSession.current = null
+	if session != null and session.is_ready():
+		_start_friend_match(session, auto)
+	else:
+		_start_rival_match(auto)
+	# Seen from this phone's side: its army at the bottom, in its colors.
+	BattleField.home_team = me
+	# Only this match's animals' sprite sheets in memory (both decks, minus
+	# the bans; each loads when it first comes up), freed when it ends.
+	UnitSprites.keep_only(_match_animals())
+	_build()
+	_field.show_sizes = bool(auto.get("sizes", false))
+	_field.track = String(auto.get("track", "")).split(",", false)
+	_dev_slow = float(auto.get("slow", 0.0))
+	Sound.play_music("battle")
+	var intro := VersusIntro.create(opponent)
+	# While the VS screen covers everything, the screen under it isn't drawn.
+	_score_bar.visible = false
+	_pick_view.visible = false
+	intro.leaving.connect(func() -> void:
+		_score_bar.visible = true
+		# (The computer may have started the fight under it: ?fight=.)
+		_show_view("fight" if duel.phase == "fight" else "pick"))
+	intro.z_index = OVER_FIELD
+	add_child(intro)
+
+
+func _start_rival_match(auto: Dictionary) -> void:
 	# Your opponent is a Rival Ranger from your arena (or its boss, when a
 	# win would take you up), with their own way of playing (see Opponents).
 	# You pick from your deck and your tools; the rival brings a deck of its
@@ -123,24 +166,31 @@ func _ready() -> void:
 		_auto_bot = DraftBot.new(duel, 0, _rng.randi(), 0.5, {})
 	if String(auto.get("herds", "")) != "":
 		_dev_herds(String(auto.herds))
-	# Only this match's animals' sprite sheets in memory (both decks, minus
-	# the bans; each loads when it first comes up), freed when it ends.
-	UnitSprites.keep_only(_match_animals())
-	_build()
-	_field.show_sizes = bool(auto.get("sizes", false))
-	_field.track = String(auto.get("track", "")).split(",", false)
-	_dev_slow = float(auto.get("slow", 0.0))
-	Sound.play_music("battle")
-	var intro := VersusIntro.create(opponent)
-	# While the VS screen covers everything, the screen under it isn't drawn.
-	_score_bar.visible = false
-	_pick_view.visible = false
-	intro.leaving.connect(func() -> void:
-		_score_bar.visible = true
-		# (The computer may have started the fight under it: ?fight=.)
-		_show_view("fight" if duel.phase == "fight" else "pick"))
-	intro.z_index = OVER_FIELD
-	add_child(intro)
+
+
+## Against a friend: the match FriendSession set up, the same on both
+## phones (no bans; each picks from their own deck at their own card
+## levels). Testing (?friend=...&auto=1): the computer picks for you.
+func _start_friend_match(session: FriendSession, auto: Dictionary) -> void:
+	me = session.team()
+	them = 1 - me
+	duel = session.make_match()
+	friend = FriendMatch.new(duel, me, session.link, session.leftover)
+	opponent = _friend_as_opponent(session.theirs)
+	_banned = []
+	MatchPlan.clear()
+	if not auto.is_empty():
+		_auto_bot = DraftBot.new(duel, me, _rng.randi(), 0.5, {})
+
+
+## The friend, shown like a rival (their name, player icon and banner).
+static func _friend_as_opponent(theirs: Dictionary) -> Dictionary:
+	return {
+		"id": "friend", "friend": true, "name": String(theirs.get("name", "Friend")),
+		"icon": String(theirs.get("icon", "")), "banner": String(theirs.get("banner", "")),
+		"trophies": int(theirs.get("trophies", 0)), "level": int(theirs.get("level", 1)),
+		"difficulty": 0.5, "boss": false, "arena_index": Profile.arena_index(), "emotes": {}, "style": {}, "line": "",
+	}
 
 
 ## The rival's cards: a deck of 8 that suits it (DraftBot.rival_deck) and
@@ -172,7 +222,12 @@ static func _opponent_levels(pool: Array, drop := 0, reference: Array = []) -> D
 
 
 func _process(delta: float) -> void:
+	if friend != null:
+		# (Still answering the friend's phone after the end, until you leave.)
+		friend.poll(delta)
 	if not _result.is_empty():
+		return
+	if friend != null and _friend_trouble():
 		return
 	_opponent_moves(delta)
 	if duel.phase == "fight":
@@ -188,6 +243,8 @@ func _process(delta: float) -> void:
 	elif _view == "fight":
 		_refresh_actions()
 	_update_score()
+	if friend != null:
+		_note_waiting(delta)
 	if duel.is_over():
 		_end_match()
 
@@ -226,10 +283,10 @@ func _build_score_bar() -> Control:
 	var row := UIStyle.hbox("s")
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var mine := GameData.find_by_id(GameData.player_icons, Profile.data.icon)
-	var me := IconArt.make(GameData.player_icon(Profile.data.icon), Color(mine.get("color", "#888888")))
-	me.custom_minimum_size = Vector2(64, 64)
-	me.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(me)
+	var face := IconArt.make(GameData.player_icon(Profile.data.icon), Color(mine.get("color", "#888888")))
+	face.custom_minimum_size = Vector2(64, 64)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(face)
 	var wins := int(duel.rules.wins_needed)
 	_my_pips = _Pips.new(wins, UIStyle.color("player"))
 	row.add_child(_my_pips)
@@ -241,7 +298,7 @@ func _build_score_bar() -> Control:
 	var holder := Control.new()
 	holder.custom_minimum_size = Vector2(64, 64)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rival_portrait = RangerPortrait.create(opponent, 64)
+	_rival_portrait = RangerPortrait.face_of(opponent, 64)
 	holder.add_child(_rival_portrait)
 	_rival_check = _CheckBadge.new()
 	_rival_check.size = Vector2(30, 30)
@@ -292,7 +349,7 @@ func _build_pick_view() -> VBoxContainer:
 	# Your army, standing in formation.
 	_army_view = BattleField.new()
 	_army_view.sim = duel.sim
-	_army_view.frame_team = 0
+	_army_view.frame_team = me
 	_army_view.walk_in = true
 	_army_view.camera_max_zoom = Feel.num("pick", "army_max_zoom", 10.0)
 	_army_view.camera_min_tiles = Feel.num("pick", "army_min_tiles", 7.0)
@@ -330,7 +387,7 @@ func _build_pick_view() -> VBoxContainer:
 	_fight_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_fight_button.pressed.connect(func() -> void:
 		_hide_tip()
-		duel.set_ready(0))
+		duel.set_ready(me))
 	bottom.add_child(_fight_button)
 	view.add_child(bottom)
 	return view
@@ -405,6 +462,9 @@ func _match_animals() -> Array:
 
 
 func _exit_tree() -> void:
+	if friend != null:
+		friend.leave()
+	BattleField.home_team = 0
 	Engine.time_scale = 1.0
 	# The match is over: its sprite sheets go (menus load what they show).
 	UnitSprites.keep_only([])
@@ -452,10 +512,10 @@ func _update_score() -> void:
 		return
 	for team in 2:
 		if duel.wins[team] != _shown_wins[team]:
-			(_my_pips if team == 0 else _their_pips).set_filled(duel.wins[team])
+			(_my_pips if team == me else _their_pips).set_filled(duel.wins[team])
 	_shown_wins = duel.wins.duplicate()
-	_most_behind = maxi(_most_behind, duel.wins[1] - duel.wins[0])
-	_score_label.text = "%d - %d" % [duel.wins[0], duel.wins[1]]
+	_most_behind = maxi(_most_behind, duel.wins[them] - duel.wins[me])
+	_score_label.text = "%d - %d" % [duel.wins[me], duel.wins[them]]
 	_score_label.pivot_offset = _score_label.size / 2.0
 	_score_label.scale = Vector2(1.35, 1.35)
 	_score_label.create_tween().tween_property(_score_label, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -509,8 +569,8 @@ class _Pips:
 
 ## Changes whenever the pick view needs updating.
 func _pick_signature() -> String:
-	return str([duel.round_number, duel.picks_left[0], duel.picks_made[0].size(), duel.herds[0], duel.tools[0],
-		duel.offers[0].map(func(o): return o.taken), duel.ready, _flying.keys()])
+	return str([duel.round_number, duel.picks_left[me], duel.picks_made[me].size(), duel.herds[me], duel.tools[me],
+		duel.offers[me].map(func(o): return o.taken), duel.ready, _flying.keys()])
 
 
 ## The options as big cards: the whole deck in round 1 (a grid, in the
@@ -523,7 +583,7 @@ func _build_options(pop := true) -> void:
 		_options_holder.remove_child(child)
 		child.queue_free()
 	_option_cards.clear()
-	_option_cards.resize(duel.offers[0].size())
+	_option_cards.resize(duel.offers[me].size())
 	_start_sort.visible = duel.is_first_round()
 	var step := Feel.num("ui", "stagger_seconds", 0.05)
 	# Just the room the cards need: your army below gets the rest.
@@ -533,11 +593,11 @@ func _build_options(pop := true) -> void:
 	var row_gap := float(GameData.sorting.get("marker", {}).get("row_gap", 30))
 	if duel.is_first_round():
 		var card := _size("start_card", Vector2(156, 176))
-		_options_holder.custom_minimum_size.y = ceilf(duel.offers[0].size() / 4.0) * (card.y + row_gap)
+		_options_holder.custom_minimum_size.y = ceilf(duel.offers[me].size() / 4.0) * (card.y + row_gap)
 	else:
 		# One tray of animals (and one of tools under it, when there are any).
 		var pad := Feel.num("pick", "tray_padding", 8.0)
-		var trays := 2.0 if duel.offers[0].any(func(o): return GameData.is_tool(o.id)) else 1.0
+		var trays := 2.0 if duel.offers[me].any(func(o): return GameData.is_tool(o.id)) else 1.0
 		_options_holder.custom_minimum_size.y = trays * (_size("offer_card", Vector2(156, 184)).y + 2.0 * pad) + (trays - 1.0) * gap
 	if duel.is_first_round():
 		var scroll := ScrollContainer.new()
@@ -577,7 +637,7 @@ func _build_options(pop := true) -> void:
 	# so the cards are made in slot order.
 	var pick: Dictionary = GameData.feel.get("pick", {})
 	for tools in [false, true]:
-		var slots: Array = range(duel.offers[0].size()).filter(func(s): return GameData.is_tool(duel.offers[0][s].id) == tools)
+		var slots: Array = range(duel.offers[me].size()).filter(func(s): return GameData.is_tool(duel.offers[me][s].id) == tools)
 		if slots.is_empty():
 			continue
 		var tray := UIKit.panel(Color(String(pick.get("tool_tray" if tools else "animal_tray", "#00000040"))), int(Feel.num("pick", "tray_padding", 8.0)), 18)
@@ -594,7 +654,7 @@ func _build_options(pop := true) -> void:
 
 
 func _option_card(slot: int, card_size: Vector2) -> GameCard:
-	var id: String = duel.offers[0][slot].id
+	var id: String = duel.offers[me][slot].id
 	var card := GameCard.make(id, card_size)
 	card.show_name = false
 	_bind_card(card, func() -> void: _tap_option(slot), id)
@@ -606,7 +666,7 @@ func _option_card(slot: int, card_size: Vector2) -> GameCard:
 ## group's offer slots in order: [{group info..., "slots": [...]}]. Only
 ## the order they're shown in: the offers themselves never change.
 func start_groups() -> Array:
-	var ids: Array = duel.offers[0].map(func(o): return String(o.id))
+	var ids: Array = duel.offers[me].map(func(o): return String(o.id))
 	var used := {}
 	var out := []
 	for group in AnimalSort.grouped(ids, _start_sort.key, _start_sort.desc, Profile.card_levels()):
@@ -648,22 +708,22 @@ func _mythic_moment(card: GameCard, delay: float) -> void:
 ## Brings the pick view up to date: the title, every card's state, the
 ## slots, your herd row and the Fight! button.
 func _refresh_pick() -> void:
-	var left: int = duel.picks_left[0]
-	_pick_title.text = "Pick %d" % left if left > 0 and duel.has_any_pick(0) else "Ready!"
+	var left: int = duel.picks_left[me]
+	_pick_title.text = "Pick %d" % left if left > 0 and duel.has_any_pick(me) else "Ready!"
 	_pick_title.add_theme_color_override("font_color", UIStyle.color("text") if left > 0 else UIStyle.color("gold"))
 	# (The cards are rebuilt for a new round's offers a frame after the
 	# round changes: only the ones with an offer behind them, until then.)
-	for slot in mini(_option_cards.size(), duel.offers[0].size()):
+	for slot in mini(_option_cards.size(), duel.offers[me].size()):
 		var card: GameCard = _option_cards[slot]
-		var item: Dictionary = duel.offers[0][slot]
-		var index := duel.herd_index(0, item.id)
-		var can_more := duel.can_pick(0, slot) == ""
-		var can := can_more or duel.can_pick_upgrade(0, slot) == ""
+		var item: Dictionary = duel.offers[me][slot]
+		var index := duel.herd_index(me, item.id)
+		var can_more := duel.can_pick(me, slot) == ""
+		var can := can_more or duel.can_pick_upgrade(me, slot) == ""
 		# An animal already in your army: picking it asks, more of it ("+6"
 		# on a Squirrel's card) or an upgrade; its stars show.
 		var owned := index >= 0 and can and not duel.is_first_round()
 		var tag := "+%d" % DraftMatch.squad_units(String(item.id)) if owned and can_more else ""
-		var stars := int(duel.herds[0][index].stars) if owned else 0
+		var stars := int(duel.herds[me][index].stars) if owned else 0
 		if stars != card.stars or tag != card.squad_tag:
 			card.stars = stars
 			card.star_preview = false
@@ -675,28 +735,28 @@ func _refresh_pick() -> void:
 			card.create_tween().tween_property(card, "done", done, 0.2)
 		# Can't be picked right now: solid gray, like a disabled button (not
 		# see-through).
-		card.modulate = Color.WHITE if can or item.taken or not duel.has_any_pick(0) else Color(0.6, 0.63, 0.7)
+		card.modulate = Color.WHITE if can or item.taken or not duel.has_any_pick(me) else Color(0.6, 0.63, 0.7)
 	_refresh_slots()
 	_refresh_herd_row()
-	var done_picking: bool = not duel.has_any_pick(0)
-	_fight_button.disabled = duel.ready[0] or not done_picking
-	_fight_button.kind = "primary" if done_picking and not duel.ready[0] else "disabled"
+	var done_picking: bool = not duel.has_any_pick(me)
+	_fight_button.disabled = duel.ready[me] or not done_picking
+	_fight_button.kind = "primary" if done_picking and not duel.ready[me] else "disabled"
 	_fight_button.set_label("Fight!")
-	_fight_button.breathe = done_picking and not duel.ready[0]
-	_rival_check.visible = duel.phase == "pick" and duel.ready[1]
+	_fight_button.breathe = done_picking and not duel.ready[me]
+	_rival_check.visible = duel.phase == "pick" and duel.ready[them]
 
 
 ## Each slot shows its pick (a card, a star for a herd animal, a tool), the
 ## latest with a back arrow to take it back. Empty slots wait.
 func _refresh_slots() -> void:
-	var picks: Array = duel.picks_made[0]
+	var picks: Array = duel.picks_made[me]
 	for i in _slots.size():
 		var slot: PanelContainer = _slots[i]
 		var want := ""
 		if i < picks.size() and not _flying.has(i):
 			want = "%s:%s" % [picks[i].kind, picks[i].id]
 		var have := String(slot.get_meta("pick", ""))
-		var last: bool = i == picks.size() - 1 and not duel.ready[0]
+		var last: bool = i == picks.size() - 1 and not duel.ready[me]
 		if want != have:
 			slot.set_meta("pick", want)
 			for child in slot.get_children():
@@ -706,7 +766,7 @@ func _refresh_slots() -> void:
 				var card := GameCard.make(picks[i].id, Vector2.ONE * (slot.custom_minimum_size.x - 12.0))
 				card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				if picks[i].kind != "tool":
-					card.stars = int(duel.herds[0][picks[i].index].stars) if picks[i].index < duel.herds[0].size() else 1
+					card.stars = int(duel.herds[me][picks[i].index].stars) if picks[i].index < duel.herds[me].size() else 1
 				slot.add_child(card)
 				UIKit.pop_in(slot, 0.6, 0.3)
 				Sound.play("pop")
@@ -738,9 +798,9 @@ func _refresh_slots() -> void:
 ## each group, then your tools. Only the order on screen changes: your
 ## herd (duel.herds) stays as it is.
 func _refresh_herd_row() -> void:
-	var herd: Array = duel.herds[0]
+	var herd: Array = duel.herds[me]
 	var card_size := _size("herd_card", Vector2(104, 120))
-	var shown: bool = not duel.is_first_round() and (not herd.is_empty() or not duel.tools[0].is_empty())
+	var shown: bool = not duel.is_first_round() and (not herd.is_empty() or not duel.tools[me].is_empty())
 	_herd_scroll.get_parent().visible = shown
 	_army_sort.visible = shown
 	var children := _herd_row.get_children()
@@ -751,10 +811,10 @@ func _refresh_herd_row() -> void:
 		dividers["d:" + String(group.group)] = group
 		for id: String in group.ids:
 			wanted.append("a:" + id)
-	if not duel.tools[0].is_empty():
+	if not duel.tools[me].is_empty():
 		wanted.append("d:tools")
 		dividers["d:tools"] = AnimalSort.group_info("tools", _army_sort.key)
-	for id in duel.tools[0]:
+	for id in duel.tools[me]:
 		wanted.append("t:" + String(id))
 	var have := children.map(func(c): return String(c.get_meta("key", "")))
 	if have != wanted:
@@ -775,7 +835,7 @@ func _refresh_herd_row() -> void:
 			if key.begins_with("a:"):
 				# Which herd animal it is is looked up at the tap: the row's
 				# order is only the sort's.
-				_bind_card(card, func() -> void: _tap_herd(duel.herd_index(0, id)), id)
+				_bind_card(card, func() -> void: _tap_herd(duel.herd_index(me, id)), id)
 			else:
 				_bind_card(card, func() -> void: pass, id)
 			_herd_row.add_child(card)
@@ -786,7 +846,7 @@ func _refresh_herd_row() -> void:
 		if card == null:
 			continue
 		var stars := int(herd[i].stars)
-		var arrow: bool = duel.can_star(0, i) == "" or duel.can_reinforce(0, i) == ""
+		var arrow: bool = duel.can_star(me, i) == "" or duel.can_reinforce(me, i) == ""
 		if card.stars != stars or card.upgrade_arrow != arrow:
 			card.stars = stars
 			card.upgrade_arrow = arrow
@@ -796,9 +856,9 @@ func _refresh_herd_row() -> void:
 
 ## The card in your army row for herd animal `index`, or null.
 func _herd_card(index: int) -> GameCard:
-	if index < 0 or index >= duel.herds[0].size():
+	if index < 0 or index >= duel.herds[me].size():
 		return null
-	var key := "a:" + String(duel.herds[0][index].id)
+	var key := "a:" + String(duel.herds[me][index].id)
 	for child in _herd_row.get_children():
 		if String(child.get_meta("key", "")) == key:
 			return child as GameCard
@@ -818,18 +878,18 @@ func herd_row_order() -> Array:
 ## Tapping an offered card takes it. An animal already in your army asks
 ## first: Upgrade it, or add more of it.
 func _tap_option(slot: int) -> void:
-	var can_more: bool = duel.can_pick(0, slot) == ""
-	var can_up: bool = duel.can_pick_upgrade(0, slot) == ""
+	var can_more: bool = duel.can_pick(me, slot) == ""
+	var can_up: bool = duel.can_pick_upgrade(me, slot) == ""
 	if not can_more and not can_up:
 		_nope(_option_cards[slot])
 		return
-	var id: String = duel.offers[0][slot].id
-	if not GameData.is_tool(id) and not duel.is_first_round() and duel.herd_index(0, id) >= 0:
+	var id: String = duel.offers[me][slot].id
+	if not GameData.is_tool(id) and not duel.is_first_round() and duel.herd_index(me, id) >= 0:
 		_ask_upgrade_or_more(id, can_up, can_more,
 			func() -> void: _pick(slot, -1, true),
 			func() -> void: _pick(slot, -1))
 		return
-	if duel.needs_tool_swap(0, slot):
+	if duel.needs_tool_swap(me, slot):
 		_ask_tool_swap(slot)
 		return
 	_pick(slot, -1)
@@ -838,9 +898,9 @@ func _tap_option(slot: int) -> void:
 func _pick(slot: int, replace: int, upgrade := false) -> void:
 	var card: Control = _option_cards[slot]
 	var from := card.get_global_rect()
-	var into: int = duel.picks_made[0].size()
-	var id: String = duel.offers[0][slot].id
-	if not duel.pick(0, slot, replace, upgrade):
+	var into: int = duel.picks_made[me].size()
+	var id: String = duel.offers[me][slot].id
+	if not duel.pick(me, slot, replace, upgrade):
 		_nope(card)
 		return
 	if upgrade:
@@ -899,14 +959,14 @@ func _army_choice(id: String, can_up: bool, can_more: bool) -> Dictionary:
 ## Tapping an animal in your army asks the same: Upgrade (a star for every
 ## group of it) or more of it, each one of your 3 picks. Nothing else.
 func _tap_herd(index: int) -> void:
-	if index < 0 or index >= duel.herds[0].size():
+	if index < 0 or index >= duel.herds[me].size():
 		return
-	var can_up: bool = duel.can_star(0, index) == ""
-	var can_more: bool = duel.can_reinforce(0, index) == ""
+	var can_up: bool = duel.can_star(me, index) == ""
+	var can_more: bool = duel.can_reinforce(me, index) == ""
 	if not can_up and not can_more:
 		_nope(_herd_card(index))
 		return
-	_ask_upgrade_or_more(String(duel.herds[0][index].id), can_up, can_more,
+	_ask_upgrade_or_more(String(duel.herds[me][index].id), can_up, can_more,
 		func() -> void: _upgrade(index),
 		func() -> void: _reinforce(index))
 
@@ -915,13 +975,13 @@ func _tap_herd(index: int) -> void:
 func _upgrade(index: int) -> void:
 	var card := _herd_card(index)
 	var from := card.get_global_rect()
-	var into: int = duel.picks_made[0].size()
-	if duel.star(0, index):
+	var into: int = duel.picks_made[me].size()
+	if duel.star(me, index):
 		card.flash = 1.0
 		card.create_tween().tween_property(card, "flash", 0.0, 0.5)
 		UIFx.stars(from.get_center(), 6)
 		Sound.play("upgrade")
-		_fly_to_slot(String(duel.herds[0][index].id), from, into)
+		_fly_to_slot(String(duel.herds[me][index].id), from, into)
 
 
 ## Reinforce: another full group of herd animal `index` (one pick); it
@@ -929,12 +989,12 @@ func _upgrade(index: int) -> void:
 func _reinforce(index: int) -> void:
 	var card := _herd_card(index)
 	var from := card.get_global_rect()
-	var into: int = duel.picks_made[0].size()
-	if duel.reinforce(0, index):
+	var into: int = duel.picks_made[me].size()
+	if duel.reinforce(me, index):
 		card.flash = 1.0
 		card.create_tween().tween_property(card, "flash", 0.0, 0.5)
 		Sound.play("coin", -4.0)
-		_fly_to_slot(String(duel.herds[0][index].id), from, into)
+		_fly_to_slot(String(duel.herds[me][index].id), from, into)
 
 
 ## A tap on your army: the animal nearest it offers Upgrade or more of it
@@ -942,7 +1002,7 @@ func _reinforce(index: int) -> void:
 func _on_army_tapped(at: Vector2i) -> void:
 	var best := -1
 	var best_d := 1 << 40
-	for f: BattleSim.Fighter in duel.sim.units(0):
+	for f: BattleSim.Fighter in duel.sim.units(me):
 		var d := (f.x - at.x) * (f.x - at.x) + (f.y - at.y) * (f.y - at.y)
 		if d < best_d and f.memory.has("view_key"):
 			best_d = d
@@ -953,9 +1013,9 @@ func _on_army_tapped(at: Vector2i) -> void:
 
 ## Tapping your latest pick takes it back.
 func _tap_slot(index: int) -> void:
-	if index != duel.picks_made[0].size() - 1 or duel.ready[0]:
+	if index != duel.picks_made[me].size() - 1 or duel.ready[me]:
 		return
-	if duel.undo(0):
+	if duel.undo(me):
 		Sound.play("whoosh", -6.0)
 		var slot: Control = _slots[index]
 		slot.pivot_offset = slot.size / 2.0
@@ -1005,8 +1065,8 @@ func _ask_tool_swap(slot: int) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(row)
 	var layer := _overlay(box, true)
-	for i in duel.tools[0].size():
-		var card := GameCard.make(duel.tools[0][i], _size("herd_card", Vector2(104, 120)) * 1.3)
+	for i in duel.tools[me].size():
+		var card := GameCard.make(duel.tools[me][i], _size("herd_card", Vector2(104, 120)) * 1.3)
 		var index: int = i
 		UIKit.on_tap(card, func() -> void:
 			layer.queue_free()
@@ -1123,7 +1183,7 @@ class _CheckBadge:
 ## The opponent takes a moment over each pick, like a person would.
 func _opponent_moves(delta: float) -> void:
 	_bot_wait -= delta
-	if duel.phase == "pick" and not duel.ready[bot.team] and _bot_wait <= 0.0:
+	if bot != null and duel.phase == "pick" and not duel.ready[bot.team] and _bot_wait <= 0.0:
 		bot.pick()
 		var gap := _size("bot_pick_seconds", Vector2(0.4, 0.8))
 		_bot_wait = _rng.randf_range(gap.x, gap.y)
@@ -1131,7 +1191,7 @@ func _opponent_moves(delta: float) -> void:
 		# Testing: the computer picks for you too (?fight=<seed>).
 		_auto_wait -= delta
 		# (Once the VS screen has gone, as a person would.)
-		if duel.phase == "pick" and not duel.ready[0] and _auto_wait <= 0.0 and _score_bar.visible:
+		if duel.phase == "pick" and not duel.ready[me] and _auto_wait <= 0.0 and _score_bar.visible:
 			_auto_bot.pick()
 			_auto_wait = 0.25
 		if _dev_slow > 0.0:
@@ -1183,8 +1243,17 @@ func _run_fight(delta: float) -> void:
 	_accumulator += delta * _speed * (2.0 if _fast else 1.0)
 	var steps := 0
 	while _accumulator >= tick_length and steps < 10 and duel.phase == "fight":
-		bot.update()
-		duel.step()
+		if friend != null:
+			# In step with the friend's phone: never past what it has sent.
+			if not friend.can_step():
+				_accumulator = minf(_accumulator, tick_length)
+				break
+			if _auto_bot != null:
+				_auto_bot.update()
+			friend.step()
+		else:
+			bot.update()
+			duel.step()
 		var events := duel.sim.take_events()
 		_field.add_events(events)
 		BattleField.play_sounds(events)
@@ -1256,7 +1325,7 @@ func _handle_events(events: Array) -> void:
 				# The War Horn: the whole army surges.
 				Sound.play("horn", 2.0)
 				Sound.play("boom", -6.0)
-				if int(e.team) == 0:
+				if int(e.team) == me:
 					_banner("WAR HORN!", UIStyle.color("gold"), Feel.count("choreography", "war_horn_banner_size", 72))
 			"round_over":
 				_selected_tool = -1
@@ -1277,7 +1346,7 @@ func _round_result(winner: int) -> void:
 	var size := Feel.count(c, "banner_size", 54)
 	var at := _field.get_global_rect().get_center()
 	_score_pop(winner)
-	if winner == 0:
+	if winner == me:
 		Sound.play("upgrade")
 		var half := Feel.count("effects", "win_confetti", 60) / 2
 		var rect := _field.get_global_rect()
@@ -1287,10 +1356,10 @@ func _round_result(winner: int) -> void:
 			_banner("FLAWLESS!", Color("#7fe0ff"), size)
 			UIFx.particles.burst("sparkle", at, Feel.count(c, "flawless_sparkles", 18), 260.0, 0.8, 10.0, [Color.WHITE, Color("#bff0ff"), Color("#ffe14d")], -40.0, 2.0)
 			Sound.play("fanfare", 2.0)
-	elif winner == 1:
+	elif winner == them:
 		Sound.play("pop")
 	if not duel.is_over():
-		_rival_says("losing" if winner == 0 else ("winning" if winner == 1 else "start"))
+		_rival_says("losing" if winner == me else ("winning" if winner == them else "start"))
 		get_tree().create_timer(Feel.num("pick", "result_seconds", 1.8)).timeout.connect(func() -> void:
 			if duel.phase == "round_over":
 				duel.next_round())
@@ -1304,11 +1373,11 @@ func _score_pop(winner: int) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.z_index = OVER_FIELD
 	var big := Feel.count("celebrations", "score_pop_size", 120)
-	var parts := [str(duel.wins[0]), "-", str(duel.wins[1])]
+	var parts := [str(duel.wins[me]), "-", str(duel.wins[them])]
 	var colors := [Color.WHITE, Color.WHITE, Color.WHITE]
-	if winner == 0:
+	if winner == me:
 		colors[0] = UIStyle.color("gold")
-	elif winner == 1:
+	elif winner == them:
 		colors[2] = Color("#ff8a7a")
 	for i in 3:
 		var part := UIStyle.label(parts[i], "title", colors[i], HORIZONTAL_ALIGNMENT_CENTER)
@@ -1336,8 +1405,8 @@ func _score_pop(winner: int) -> void:
 
 
 func _celebrate_if_three_stars(id: String, rect: Rect2) -> void:
-	var index := duel.herd_index(0, id)
-	if index < 0 or int(duel.herds[0][index].stars) < int(duel.rules.star_max):
+	var index := duel.herd_index(me, id)
+	if index < 0 or int(duel.herds[me][index].stars) < int(duel.rules.star_max):
 		return
 	var c := "celebrations"
 	Sound.play("star3")
@@ -1387,19 +1456,26 @@ func _show_banner(text: String, color: Color, font_size: int) -> void:
 ## The buttons under the field: Rally, then one per tool (each works once a
 ## fight). Tap one, then the field.
 func _refresh_actions() -> void:
-	var key := str([duel.phase, duel.rally_ready[0], duel.tools[0], duel.tools_ready[0], _selected_tool, _intro_left > 0.0])
+	# (Against a friend, the War Horn or a tool goes off a moment after it's
+	# pressed: it shows as used at once.)
+	var horn_ready: bool = duel.rally_ready[me] and not (friend != null and friend.is_pending("rally"))
+	var tools_ready: Array = duel.tools_ready[me].duplicate()
+	for i in tools_ready.size():
+		if friend != null and friend.is_pending("tool", i):
+			tools_ready[i] = false
+	var key := str([duel.phase, horn_ready, duel.tools[me], tools_ready, _selected_tool, _intro_left > 0.0])
 	if key == _actions_key:
 		return
 	_actions_key = key
 	for child in _actions.get_children():
 		_actions.remove_child(child)
 		child.queue_free()
-	var rally := UIStyle.button("War Horn", "gold" if duel.rally_ready[0] and duel.phase == "fight" else "secondary", "war_horn")
-	rally.disabled = not duel.rally_ready[0] or duel.phase != "fight" or _intro_left > 0.0
+	var rally := UIStyle.button("War Horn", "gold" if horn_ready and duel.phase == "fight" else "secondary", "war_horn")
+	rally.disabled = not horn_ready or duel.phase != "fight" or _intro_left > 0.0
 	rally.pressed.connect(_blow_war_horn)
 	_actions.add_child(rally)
-	for i in duel.tools[0].size():
-		var id: String = duel.tools[0][i]
+	for i in duel.tools[me].size():
+		var id: String = duel.tools[me][i]
 		var button := ChunkyButton.make("", "gold" if i == _selected_tool else "tool")
 		button.square = true
 		var art := TextureRect.new()
@@ -1409,7 +1485,7 @@ func _refresh_actions() -> void:
 		art.custom_minimum_size = Vector2(54, 54)
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.content.add_child(art)
-		button.disabled = i >= duel.tools_ready[0].size() or not bool(duel.tools_ready[0][i]) or duel.phase != "fight"
+		button.disabled = i >= tools_ready.size() or not bool(tools_ready[i]) or duel.phase != "fight"
 		var index: int = i
 		button.pressed.connect(func() -> void:
 			_selected_tool = -1 if _selected_tool == index else index
@@ -1421,17 +1497,17 @@ func _refresh_actions() -> void:
 func _blow_war_horn() -> void:
 	var army: BattleArmy = duel.sim.army
 	var x := duel.sim.width / 2
-	var y: int = army.front[0] if army != null else duel.sim.middle
+	var y: int = army.front[me] if army != null else duel.sim.middle
 	_selected_tool = -1
 	_field.highlight = ""
-	if duel.rally(0, x, y):
+	if duel.rally(me, x, y):
 		_field.add_events(duel.sim.take_events())
 
 
 func _on_field_tapped(at: Vector2i) -> void:
 	if duel.phase != "fight":
 		return
-	if _selected_tool >= 0 and duel.use_tool(0, _selected_tool, at.x, at.y):
+	if _selected_tool >= 0 and duel.use_tool(me, _selected_tool, at.x, at.y):
 		_field.add_events(duel.sim.take_events())
 		_selected_tool = -1
 		_field.highlight = ""
@@ -1449,7 +1525,9 @@ func _rival_says(moment: String) -> bool:
 	var seconds := Feel.num("rivals", "emote_seconds", 2.4)
 	_emote_free_at = now + maxf(seconds, Feel.num("rivals", "emote_gap_seconds", 5.0))
 	Sound.play("emote", -2.0)
-	var portrait := _rival_portrait
+	var portrait := _rival_portrait as RangerPortrait
+	if portrait == null:
+		return false
 	portrait.mood = {"winning": "happy", "big_hit": "happy", "losing": "sad"}.get(moment, "normal")
 	portrait.pivot_offset = portrait.size / 2.0
 	var bounce := portrait.create_tween()
@@ -1531,8 +1609,14 @@ func _end_match() -> void:
 	if not _result.is_empty():
 		return
 	var winner := duel.match_winner()
-	var outcome := "draw" if winner == DraftMatch.NO_WINNER else ("win" if winner == 0 else "loss")
-	_record(outcome)
+	var outcome := "draw" if winner == DraftMatch.NO_WINNER else ("win" if winner == me else "loss")
+	if friend == null:
+		_record(outcome)
+	else:
+		_result = {"friend": true}  # (just for fun: nothing to record)
+		_show_wait_note("")
+		# (For the browser's console: both phones should say the same.)
+		print("[friend] match over: %s %d-%d, %d fights checked the same on both phones" % [outcome, duel.wins[me], duel.wins[them], friend.fights_checked()])
 	Sound.stop_music()
 	Sound.play({"win": "victory", "loss": "defeat", "draw": "reveal"}[outcome])
 	var box := UIStyle.vbox("m")
@@ -1545,7 +1629,9 @@ func _end_match() -> void:
 	var colors := {"win": UIStyle.color("gold"), "loss": UIStyle.color("danger").lightened(0.3), "draw": UIStyle.color("text")}
 	box.add_child(UIStyle.label(titles[outcome], "title", colors[outcome], HORIZONTAL_ALIGNMENT_CENTER))
 	box.add_child(_rival_reaction(outcome))
-	box.add_child(UIStyle.label("%d - %d" % [duel.wins[0], duel.wins[1]], "title", Color(0, 0, 0, 0), HORIZONTAL_ALIGNMENT_CENTER))
+	box.add_child(UIStyle.label("%d - %d" % [duel.wins[me], duel.wins[them]], "title", Color(0, 0, 0, 0), HORIZONTAL_ALIGNMENT_CENTER))
+	if friend != null:
+		box.add_child(UIStyle.label("A match with %s, just for fun" % opponent.name, "body", Color(0, 0, 0, 0), HORIZONTAL_ALIGNMENT_CENTER))
 	if opponent.boss:
 		box.add_child(_boss_lines(boss_beaten))
 	var ok := UIStyle.button("OK", "primary")
@@ -1573,8 +1659,9 @@ func _end_match() -> void:
 func _rival_reaction(outcome: String) -> Control:
 	var row := UIStyle.hbox("s")
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	var portrait := RangerPortrait.create(opponent, 104)
-	portrait.mood = {"win": "sad", "loss": "happy"}.get(outcome, "normal")
+	var portrait := RangerPortrait.face_of(opponent, 104)
+	if portrait is RangerPortrait:
+		(portrait as RangerPortrait).mood = {"win": "sad", "loss": "happy"}.get(outcome, "normal")
 	row.add_child(portrait)
 	var moment: String = {"win": "losing", "loss": "winning"}.get(outcome, "start")
 	var emote := GameData.find_by_id(GameData.emotes, opponent.get("emotes", {}).get(moment, ""))
@@ -1622,18 +1709,98 @@ func _record(outcome: String) -> void:
 
 
 func _back_to_menu() -> void:
-	Profile.pending_match_result = _result
+	if friend != null:
+		friend.leave()
+	else:
+		Profile.pending_match_result = _result
 	Transition.go(MENU_SCENE)
 
 
 func _on_leave() -> void:
+	if friend != null:
+		Modal.confirm("Leave the match with %s?" % opponent.name, "Leave", _leave_now, UIKit.RED)
+		return
 	Modal.confirm("Leave the match? It counts as a loss.", "Leave", _leave_now, UIKit.RED)
 
 
 func _leave_now() -> void:
-	if _result.is_empty():
+	if _result.is_empty() and friend == null:
 		_record("loss")
 	_back_to_menu()
+
+
+# --- Playing a friend ----------------------------------------------------------
+
+## The friend left (or the line dropped), or (it shouldn't happen) the two
+## phones' matches came out differently: the match ends there, with a
+## message. A friend leaving after the match is over is fine.
+func _friend_trouble() -> bool:
+	if _friend_gone:
+		return true
+	if friend.out_of_sync:
+		_friend_gone = true
+		_friend_message("Your phones got out of step, so this match can't go on. Sorry! Start a new one.")
+		return true
+	if friend.left and not friend.friend_finished:
+		_friend_gone = true
+		var problem := friend.link.problem
+		_friend_message("%s left the match." % opponent.name if problem == "" or problem == "Your friend left." else problem)
+		return true
+	return false
+
+
+func _friend_message(text: String) -> void:
+	print("[friend] " + text)
+	_result = {"friend": true}
+	_show_wait_note("")
+	Sound.stop_music()
+	var box := UIStyle.vbox("m")
+	box.add_child(RangerPortrait.face_of(opponent, 104))
+	var label := UIStyle.label(text, "large", Color(0, 0, 0, 0), HORIZONTAL_ALIGNMENT_CENTER)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = 520
+	box.add_child(label)
+	var ok := UIStyle.button("OK", "primary")
+	ok.min_width = 240.0
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ok.pressed.connect(_back_to_menu)
+	box.add_child(ok)
+	for child in box.get_children():
+		child.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_overlay(box)
+
+
+## While the match waits on the friend's phone (their picks, or the fight
+## held up a moment by the line), after a moment a note says so.
+func _note_waiting(delta: float) -> void:
+	var waiting: bool = friend.waiting() or (duel.phase == "pick" and duel.ready[me] and not duel.ready[them])
+	_waited = _waited + delta if waiting else 0.0
+	var text := ""
+	if _waited >= float(GameData.online.get("wait_note_seconds", 1.5)):
+		text = "Waiting for %s" % opponent.name
+	_show_wait_note(text)
+
+
+func _show_wait_note(text: String) -> void:
+	if text == "":
+		if _wait_note != null:
+			_wait_note.queue_free()
+			_wait_note = null
+		return
+	if _wait_note != null:
+		return
+	var label := UIStyle.label(text + "...", "body", Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_wait_note = UIStyle.chip(label)
+	_wait_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wait_note.z_index = OVER_FIELD
+	add_child(_wait_note)
+	(func() -> void:
+		if _wait_note == null or not is_instance_valid(_wait_note):
+			return
+		_wait_note.reset_size()
+		var below := _score_bar.get_global_rect().end.y - get_global_rect().position.y
+		_wait_note.position = Vector2((size.x - _wait_note.size.x) / 2.0, below + UIStyle.space("s"))
+		UIKit.pop_in(_wait_note, 0.6, 0.25)).call_deferred()
 
 
 ## Pops a control in after `delay` seconds.

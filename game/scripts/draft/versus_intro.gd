@@ -18,7 +18,7 @@ var _rival_block: Control
 var _player_block: Control
 var _vs: Label
 var _hint: Label
-var _portrait: RangerPortrait
+var _portrait: Control
 var _time := 0.0
 var _leaving := false
 var _top_colors: Array = []
@@ -63,7 +63,8 @@ func _build_rival() -> Control:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var arena := GameData.get_arena(int(rival.get("arena_index", 0)))
-	box.add_child(_outlined(String(arena.name).to_upper(), 22, Color.WHITE))
+	var friend: bool = rival.get("friend", false)
+	box.add_child(_outlined("FRIEND MATCH" if friend else String(arena.name).to_upper(), 22, Color.WHITE))
 	if rival.get("boss", false):
 		var ribbon_style := UIKit.raised(UIKit.GOLD, 12, 6)
 		ribbon_style.content_margin_left = 22
@@ -76,12 +77,15 @@ func _build_rival() -> Control:
 		ribbon_text.add_theme_constant_override("outline_size", 0)
 		ribbon.add_child(ribbon_text)
 		box.add_child(ribbon)
-	_portrait = RangerPortrait.create(rival, Feel.num(C, "portrait_size", 236.0))
+	_portrait = RangerPortrait.face_of(rival, Feel.num(C, "portrait_size", 236.0))
 	_portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(_portrait)
 	box.add_child(_outlined(rival.get("name", "Rival"), 46, Color.WHITE))
 	if rival.get("title", "") != "":
 		box.add_child(_outlined(rival.title, 22, UIKit.GOLD))
+	if friend:
+		box.add_child(_outlined("Ranger Lv %d  ·  %d trophies" % [int(rival.get("level", 1)), int(rival.get("trophies", 0))], 20, Color.WHITE))
+		return box
 	var bubble_style := UIKit.box(Color.WHITE, 18, 12)
 	bubble_style.content_margin_left = 18
 	bubble_style.content_margin_right = 18
@@ -186,7 +190,8 @@ func _slam() -> void:
 		var amount := 10.0 * (1.0 - i / 4.0)
 		jolt.tween_property(self, "position", Vector2(randf_range(-amount, amount), randf_range(-amount, amount)), 0.035)
 	jolt.tween_property(self, "position", Vector2.ZERO, 0.035)
-	_portrait.mood = "happy" if rival.get("boss", false) else "normal"
+	if _portrait is RangerPortrait:
+		(_portrait as RangerPortrait).mood = "happy" if rival.get("boss", false) else "normal"
 	_portrait.pivot_offset = _portrait.size / 2.0
 	var bounce := _portrait.create_tween()
 	bounce.tween_property(_portrait, "scale", Vector2(1.12, 0.9), 0.08)

@@ -356,7 +356,7 @@ func _draw_bars() -> void:
 				draw_style_box(_box(Bar.TRAIL, a, radius), trail)
 			var fill := Rect2(rect.position, Vector2(width * clampf(view.bar_shown, 0.0, 1.0), tall))
 			if fill.size.x > 1.0:
-				draw_style_box(_box(Bar.OWN if view.team == 0 else Bar.ENEMY, a, radius), fill)
+				draw_style_box(_box(Bar.OWN if view.team == BattleField.home_team else Bar.ENEMY, a, radius), fill)
 				var gloss := Rect2(fill.position + Vector2(1, 1), Vector2(maxf(fill.size.x - 2, 0.0), tall * 0.38))
 				draw_style_box(_box(Bar.GLOSS, a, radius), gloss)
 			if view.stars > 1 and view.shows_stars():

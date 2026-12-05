@@ -876,5 +876,18 @@
   "blast_rings_big": 2,
   "blast_shake": 0.08,
   "linger_seconds": 1.2
+ },
+ "friend": {
+  "_note": "Play a Friend (FriendScreen): code_size is how big the host's code is drawn; key_size is each keypad key's [width, height] in game pixels, key_gap the space between keys, key_font the size of its digits; typed_size is how big the digits typed so far are; dots_seconds is how fast the dots after \"Waiting for your friend\" count up; max_tries is how many new codes the host tries when the one it got is already in use.",
+  "code_size": 132,
+  "key_size": [
+   168,
+   112
+  ],
+  "key_gap": 14,
+  "key_font": 60,
+  "typed_size": 96,
+  "dots_seconds": 0.45,
+  "max_tries": 4
  }
 }

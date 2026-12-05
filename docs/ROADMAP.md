@@ -131,7 +131,9 @@ game server with an official Godot 4 client. It already has most of what we need
 - [ ] Clans: create, search, join, roles
 - [ ] Clan chat, animal requests and donations, friendly battles
 - [ ] Clan Wars
-- [ ] Friends list and battling friends
+- [x] Play a Friend: a Draft Duel with a friend on another phone, by a 4-digit code, phone to phone (WebRTC, free public signaling; no server of ours), just for fun
+- [ ] Friends list
+- [ ] A relay (TURN) server for wifi networks that block direct phone-to-phone connections
 
 ## Phase 5: Launch
 

@@ -14,8 +14,9 @@ static var current: FriendSession = null
 var link: FriendLink
 var host := false
 ## What this phone tells the friend, and what the friend told it (as it came
-## over the line): "name", "icon", "trophies", "deck" (the cards they pick
-## from), "levels" (card id -> level), "build", "protocol".
+## over the line): "name", "icon", "banner", "level" (Ranger level),
+## "trophies", "deck" (the cards they pick from), "levels" (card id ->
+## level), "build", "protocol".
 var mine: Dictionary = {}
 var theirs: Dictionary = {}
 var seed_value := -1
@@ -34,13 +35,14 @@ func _init(line: FriendLink, hosting: bool, about_me: Dictionary) -> void:
 	mine = JSON.parse_string(JSON.stringify(about_me))
 
 
-## This player, for the friend: their name and icon, their deck and card
-## levels, and this build.
+## This player, for the friend: their name, icon, banner and Ranger level,
+## their deck and card levels, and this build.
 static func about_me() -> Dictionary:
 	var deck: Array = DraftMatch.with_enough(Profile.get_deck() + Profile.owned_tools())
 	return {
 		"protocol": int(GameData.online.get("protocol", 1)), "build": BuildInfo.text(),
-		"name": String(Profile.data.get("name", "Ranger")), "icon": String(Profile.data.get("icon", "")),
+		"name": Profile.get_player_name(), "icon": String(Profile.data.get("icon", "")),
+		"banner": String(Profile.data.get("banner", "")), "level": int(Profile.ranger_info().get("level", 1)),
 		"trophies": int(Profile.data.get("trophies", 0)), "deck": deck, "levels": Profile.card_levels(),
 	}
 

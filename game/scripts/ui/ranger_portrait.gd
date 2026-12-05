@@ -43,6 +43,20 @@ static func create(rival: Dictionary, side := 120.0) -> RangerPortrait:
 	return portrait
 
 
+## The opponent's face: a Rival Ranger's portrait, or for a friend (a
+## player like you) their player icon.
+static func face_of(rival: Dictionary, side := 120.0) -> Control:
+	if not rival.get("friend", false):
+		return create(rival, side)
+	var icon_id := String(rival.get("icon", ""))
+	var icon := GameData.find_by_id(GameData.player_icons, icon_id)
+	var art := IconArt.make(GameData.player_icon(icon_id), Color(icon.get("color", "#888888")))
+	art.text = icon.get("text", "?")
+	art.custom_minimum_size = Vector2(side, side)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return art
+
+
 func _ready() -> void:
 	resized.connect(_on_resized)
 	_on_resized()

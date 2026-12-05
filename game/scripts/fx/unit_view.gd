@@ -43,7 +43,9 @@ var swarm := false
 ## with it and is drawn at its body's size (bodies.json).
 var army := false
 var size_k := 1.0
-## Field position (thousandths of a tile): where the fight has it now.
+## Field position (thousandths of a tile): where the fight has it now, as
+## seen (BattleField.view_point: for the friend who joined a match, the
+## field turned half round).
 var pos := Vector2.ZERO
 ## Where it's drawn (field units) and how fast that's moving: it follows
 ## `pos` (plus its nudge apart from others) like a spring, so it eases into
@@ -277,13 +279,14 @@ static func make(owner_field: BattleField, f: BattleSim.Fighter, view_key: Varia
 	v.team = f.team
 	v.flying = f.is_flying()
 	v.swarm = false
-	v.facing = 0.0 if f.team == 0 else 180.0
+	# (Its army faces the other: up the field as seen, or down it.)
+	v.facing = 0.0 if f.team == BattleField.home_team else 180.0
 	v.body_radius = float(f.radius)
 	v.body_half = float(f.half)
 	v.body_across = f.across
 	v.body_nose = float(f.nose)
 	v.body_half_width = float(GameData.bodies.get("animals", {}).get(v.id, {}).get("width", 0.6)) * 500.0
-	v.pos = Vector2(f.x, f.y)
+	v.pos = owner_field.view_point(Vector2(f.x, f.y))
 	v.shown = v.pos
 	v._dir8 = posmod(roundi(v.facing / 45.0), 8)
 	v.army = f.memory.has("slot")
@@ -441,7 +444,7 @@ func sync(f: BattleSim.Fighter, at: Vector2, dt: float, now: float) -> void:
 		hop_seconds = float(t.move_hop_seconds) * clampf(jump / 4000.0, 0.5, 1.0)
 	pos = at
 	# How far it has walked (its own steps, blended between ticks).
-	var walked := Vector2(f.prev_walked).lerp(Vector2(f.walked), field.blend)
+	var walked := BattleField.view_dir(Vector2(f.prev_walked).lerp(Vector2(f.walked), field.blend))
 	# Walking on its own (the fight moved it toward something), not shoved
 	# by its neighbors.
 	# Burrowing: dive into the ground; popping up: boing.
@@ -462,7 +465,7 @@ func sync(f: BattleSim.Fighter, at: Vector2, dt: float, now: float) -> void:
 		var next: Array = _upcoming() if to_hit >= 0.0 and to_hit <= _longest_windup else []
 		var windup := _windup_of(String(next[0])) * float(next[1]) if not next.is_empty() else -1.0
 		if to_hit >= 0.0 and to_hit <= windup:
-			_start_attack(next, now - (windup - to_hit) + randf() * float(t.impact_jitter_seconds), Vector2(f.target.x - f.x, f.target.y - f.y), now)
+			_start_attack(next, now - (windup - to_hit) + randf() * float(t.impact_jitter_seconds), BattleField.view_dir(Vector2(f.target.x - f.x, f.target.y - f.y)), now)
 	_intent -= dt
 	if hop_t < 1.0:
 		shown = pos + spread
@@ -532,8 +535,10 @@ func sync(f: BattleSim.Fighter, at: Vector2, dt: float, now: float) -> void:
 	# blended between ticks, so the body on screen points exactly where its
 	# body in the fight does.
 	if dt > 0.0:
-		var from := atan2(float(f.prev_heading.x), -float(f.prev_heading.y))
-		var to := atan2(float(f.heading.x), -float(f.heading.y))
+		var was := BattleField.view_dir(Vector2(f.prev_heading))
+		var now_heading := BattleField.view_dir(Vector2(f.heading))
+		var from := atan2(was.x, -was.y)
+		var to := atan2(now_heading.x, -now_heading.y)
 		_face(rad_to_deg(lerp_angle(from, to, field.blend)))
 
 
@@ -1437,7 +1442,7 @@ func animate(dt: float, now: float) -> void:
 
 	if f != null:
 		if f.stealthed and f.revealed <= 0:
-			opacity *= 0.45 if team == 0 else 0.15
+			opacity *= 0.45 if team == BattleField.home_team else 0.15
 	body.position = offset
 	body.scale = Vector2(maxf(sx, 0.01), maxf(sy, 0.01))
 	body.rotation_degrees = rot
@@ -1763,7 +1768,7 @@ func draw_ground(canvas: CanvasItem, badges: Array) -> void:
 	var ring := radius * t.team_ring_size
 	var ring_alpha := t.team_ring_alpha * fade
 	if f != null and f.stealthed and f.revealed <= 0:
-		ring_alpha *= 0.4 if team == 0 else 0.1
+		ring_alpha *= 0.4 if team == BattleField.home_team else 0.1
 	GroundArt.draw_ring(canvas, GroundArt.Cell.LINE, at, ring, t.team_ring_flat, Color(team_color, ring_alpha))
 	if f != null:
 		# Status rings around its feet.

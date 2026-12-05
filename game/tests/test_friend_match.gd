@@ -206,3 +206,49 @@ func test_first_moves_with_the_start_are_kept() -> void:
 	var guest_match := FriendMatch.new(guest.make_match(), 1, links[1], guest.leftover)
 	guest_match.poll(0.0)
 	check_eq(guest_match.duel.herds[0].size(), 1, "the host's first pick made it")
+
+
+# --- Seen from either side ---------------------------------------------------------
+
+func _host_node() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree.root.get_child(tree.root.get_child_count() - 1)
+
+
+## The friend who joined plays side 1 and sees the field turned half round:
+## their own army at the bottom, as in any match. Taps land where they're
+## made, and the arena itself isn't turned.
+func test_the_friend_who_joined_sees_their_army_at_the_bottom() -> void:
+	var duel := DraftMatch.new(61)
+	for team in 2:
+		for _i in 3:
+			DraftBot.new(duel, team, 61 + team, 0.8).pick()
+	duel.set_ready(0)
+	duel.set_ready(1)
+	var field := BattleField.new()
+	field.sim = duel.sim
+	field.size = Vector2(720, 1100)
+	_host_node().add_child(field)
+	var bottom_team := {}
+	var corners := {}
+	for home in 2:
+		BattleField.home_team = home
+		var ys := [0.0, 0.0]
+		for team in 2:
+			var units := duel.sim.units(team)
+			for f: BattleSim.Fighter in units:
+				ys[team] += field.to_screen(f.x, f.y).y / units.size()
+		bottom_team[home] = 0 if ys[0] > ys[1] else 1
+		var spot := Vector2(1234, 5678)
+		var back := field.screen_to_field(field.to_screen(spot.x, spot.y))
+		check(back.distance_to(spot) < 0.01, "side %d: a point comes back where it was" % home)
+		var tapped := field.to_field(field.to_screen(spot.x, spot.y))
+		check_eq(tapped, Vector2i(spot), "side %d: a tap lands where it's made" % home)
+		corners[home] = [field.view_to_screen(0, 0), field.to_screen(0, 0)]
+		check_eq(BattleField.team_color(home), BattleField.own_color(), "side %d's own army in the player's color" % home)
+	BattleField.home_team = 0
+	check_eq(bottom_team[0], 0, "the host's army at the bottom on the host's phone")
+	check_eq(bottom_team[1], 1, "the friend's army at the bottom on the friend's phone")
+	check_eq(corners[1][0], corners[0][0], "the arena drawn the same way up on both")
+	check(corners[1][1].distance_to(corners[0][1]) > 100.0, "the fight's corner turned round")
+	field.free()

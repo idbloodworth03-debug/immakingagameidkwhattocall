@@ -91,6 +91,7 @@ func _ready() -> void:
 ## with ?tab=shop to that tab of the menu, with ?result=win to a sample of
 ## the popup after a match (loss, draw, boss, arena),
 ## with ?arttest=1 to the art tests beside our animals (ArtTestScreen),
+## with ?friend=host or ?friend=join (&code=1234) to Play a Friend,
 ## with ?army=1 to the Big army test, and with ?fight=<seed> to a real
 ## Draft Duel the computer plays for you (&mine=, &theirs=, &sizes=1):
 ## for checking a new model on a phone, or for screenshots. On a computer
@@ -121,6 +122,14 @@ func _open_dev_shortcut() -> void:
 	var tab := TABS.map(func(entry): return String(entry[0]).to_lower()).find(_query("tab").to_lower())
 	if tab >= 0:
 		select_tab(tab)
+	var friend := _query("friend")
+	if friend == "host" or friend == "join":
+		# Play a Friend at once: ?friend=host or ?friend=join, with &code=1234
+		# (&auto=1: the computer plays the match for you; &signal= a test
+		# signaling server, PeerLink).
+		FriendScreen.dev = {"mode": friend, "code": _query("code"), "auto": _query("auto") == "1"}
+		Transition.go.call_deferred("res://scenes/friend.tscn")
+		return
 	var fight := _query("fight")
 	if fight != "":
 		# A real Draft Duel against the computer, played for you by the

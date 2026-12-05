@@ -31,6 +31,8 @@ var them := 1
 var delay := 6
 ## The friend has left, or the line dropped.
 var left := false
+## The friend left after their match was over (nothing more to come).
+var friend_finished := false
 ## The two phones' fights came out differently.
 var out_of_sync := false
 
@@ -144,10 +146,11 @@ func is_pending(kind: String, index := 0) -> bool:
 	return _pending.has(_key(kind, [index]))
 
 
-## Leaving the match: tells the friend, and hangs up.
+## Leaving the match: tells the friend (and whether this phone's match was
+## over), and hangs up.
 func leave() -> void:
 	if link.is_open():
-		link.send({"t": "bye"})
+		link.send({"t": "bye", "done": duel.is_over()})
 	link.close()
 	duel.watch(null)
 	left = true
@@ -191,6 +194,7 @@ func _hear(m: Variant) -> void:
 			_sum(int(m.get("r", 0)), 1, int(m.get("h", 0)))
 		"bye":
 			left = true
+			friend_finished = bool(m.get("done", false))
 
 
 ## The friend's picking moves for this round's picking (later rounds' wait).

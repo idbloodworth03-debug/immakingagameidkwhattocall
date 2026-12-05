@@ -300,7 +300,7 @@ func _on_screen() -> bool:
 ## A spot in arena tiles (x across, t down the field) on screen.
 func _point(x: float, t: float) -> Vector2:
 	var k := field.field_k_now() * 1000.0
-	return field.to_screen(x * k, t * k)
+	return field.view_to_screen(x * k, t * k)
 
 
 func _tile_px() -> float:

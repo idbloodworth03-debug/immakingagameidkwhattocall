@@ -923,6 +923,38 @@ in the old Classic mode. Draft Duel's open field and herds change what's
 strong, so they need a new pass from real play, with the Draft Duel report
 as a guide.
 
+## Playing a friend
+
+**Play a Friend** (under the Draft Duel button) is a Draft Duel against a
+friend on another phone, just for fun: no trophies, gold or cages. One of you
+taps **Host a Game** and gets a 4-digit code; the other taps **Join a Game**
+and types it in on a keypad. You each pick from your own deck at your own card
+levels; there's no ban phase. Each of you sees the match from your own side:
+your army at the bottom in your color, the friend shown with their player icon
+and banner.
+
+**How the phones connect (no accounts, no server of ours).** Both phones meet
+on a free public PeerJS signaling server (`online.json` `signal_url`): the
+host waits there under its code, the joiner sends it an offer, and the two
+swap what they need to connect (free public STUN servers help them find a way
+through home routers). Then they talk directly, phone to phone, over WebRTC.
+This works in the web version of the game. It can fail on some wifi networks
+that block direct connections; the screen then says to try again or another
+wifi. A relay (TURN) server would fix those cases, but costs money to run.
+
+**How the match stays the same on both phones.** Both phones run the same
+match from the same seed (the host picks it) and send each other only their
+moves: picks, stars, extra squads, take-backs and Ready while picking (made
+at once on the phone that made them, and on the other as soon as they
+arrive: the armies come out the same whatever order they arrive in), and the
+War Horn and tools while fighting. A War Horn or tool goes off a few fight
+ticks after it's pressed (`input_delay_ticks`, about a third of a second), at
+the same tick on both phones, and neither phone ever runs ahead of what it
+has heard from the other. After each fight the phones compare a fingerprint
+of the field. Both phones must run the same build of the game (they check when
+they connect). If the friend leaves or the connection drops, the match ends
+with a message.
+
 ## Still open
 
 1. **Match length:** best of 7 runs about 5 rounds against the bot, with fights of about 21 seconds. Real players may want a shorter match on a phone.

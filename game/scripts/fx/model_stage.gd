@@ -183,7 +183,7 @@ func sync(views: Dictionary, now: float, dt := 0.0) -> void:
 	if ppu <= 0.0:
 		return
 	# The camera: the screen's middle over the field point under it.
-	aim(camera, field.screen_to_field(field.size / 2.0), ppu, field.size.y)
+	aim(camera, field.screen_to_view(field.size / 2.0), ppu, field.size.y)
 	angle()
 	var forward := Vector3(0.0, -SIN, -COS)
 

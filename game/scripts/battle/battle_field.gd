@@ -28,6 +28,12 @@ signal tapped(at: Vector2i)
 ## A strong hit (see _land) by one of `team`'s animals.
 signal strong_hit(team: int)
 
+## The side this phone plays (and sees the field from: its army at the
+## bottom, in the player's color). 0 except for the friend who joined a
+## match against a friend (DraftScreen sets it).
+static var home_team := 0
+
+
 ## The two sides' colors in battle (rings, health bars, banners): the UI's
 ## own bold player and enemy colors (ui_style.json).
 static func own_color() -> Color:
@@ -39,7 +45,7 @@ static func enemy_color() -> Color:
 
 
 static func team_color(team: int) -> Color:
-	return own_color() if team == 0 else enemy_color()
+	return own_color() if team == home_team else enemy_color()
 
 
 ## How fast every fight plays (feel.json choreography fight_speed; 1: at
@@ -253,7 +259,7 @@ func _keep_life() -> void:
 ## A big moment at field point `at`: the crowd cheers.
 func _cheer(at: Vector2, power: float) -> void:
 	if _life != null:
-		_life.cheer(at.x / (1000.0 * _field_k()), power)
+		_life.cheer(view_point(at).x / (1000.0 * _field_k()), power)
 
 
 ## The field's size this fight, in field units.
@@ -284,17 +290,44 @@ func _origin() -> Vector2:
 	return size / 2.0 - look * _scale()
 
 
+## A point in the fight (field units) on screen.
 func to_screen(x: float, y: float) -> Vector2:
+	return _origin() + view_point(Vector2(x, y)) * _scale()
+
+
+## A point in the field as seen (view_point) on screen: the arena around
+## the field, the camera, the animals' drawn places.
+func view_to_screen(x: float, y: float) -> Vector2:
 	return _origin() + Vector2(x, y) * _scale()
 
 
 ## A screen point as a field position (field units, not clamped).
 func screen_to_field(point: Vector2) -> Vector2:
+	return view_point((point - _origin()) / _scale())
+
+
+## A screen point as a point in the field as seen (view_point).
+func screen_to_view(point: Vector2) -> Vector2:
 	return (point - _origin()) / _scale()
 
 
+## The field as this phone sees it: as it is, or for side 1 (home_team: the
+## friend who joined) turned half round about its middle, so that side's
+## army is at the bottom too. The drawing works in this view (the camera,
+## the arena, the animals' places, facings and moves); the fight's own
+## points and directions turn into it here. (Turning it twice is no turn,
+## so the same goes back.)
+func view_point(p: Vector2) -> Vector2:
+	return _field_size() - p if home_team == 1 else p
+
+
+## A direction in the fight, as seen (view_point).
+static func view_dir(d: Vector2) -> Vector2:
+	return -d if home_team == 1 else d
+
+
 func to_field(point: Vector2) -> Vector2i:
-	var p := (point - _origin()) / _scale()
+	var p := screen_to_field(point)
 	var field := _field_size()
 	return Vector2i(clampi(roundi(p.x), 0, int(field.x)), clampi(roundi(p.y), 0, int(field.y)))
 
@@ -338,11 +371,12 @@ func _frame_armies(delta: float, snap := false) -> void:
 				fighting.append(f)
 		if fighting.size() >= 2:
 			framed = fighting
-	var box := Rect2(Vector2(framed[0].x, framed[0].y), Vector2.ZERO)
+	var box := Rect2(view_point(Vector2(framed[0].x, framed[0].y)), Vector2.ZERO)
 	var weight := Vector2.ZERO
 	for f: BattleSim.Fighter in framed:
-		box = box.expand(Vector2(f.x, f.y))
-		weight += Vector2(f.x, f.y)
+		var seen := view_point(Vector2(f.x, f.y))
+		box = box.expand(seen)
+		weight += seen
 	# No wider than camera_fight_max_tiles while fighting: round the middle
 	# of the fighting.
 	if framed != standing:
@@ -918,7 +952,7 @@ func _process(delta: float) -> void:
 		glow = 0.65 + 0.35 * sin(_time * Feel.num("readability", "squad_pulse_speed", 4.0))
 	for v in _views.values():
 		v.animate(dt, _time)
-		v.position = to_screen(v.render_pos().x, v.render_pos().y)
+		v.position = view_to_screen(v.render_pos().x, v.render_pos().y)
 		v.m_glow = glow if picked_group >= 0 and v.fighter != null and int(v.fighter.memory.get("group", -1)) == picked_group else 0.0
 	if picked_group >= 0 and picked_views().is_empty():
 		picked_group = -1  # the whole squad is down
@@ -960,7 +994,7 @@ func _sync_views(dt: float) -> void:
 		if v != null and (v.defeat >= 0.0 or v.id != f.card.id):
 			_drop_view(key)
 			v = null
-		var at := Vector2(lerpf(f.prev_x, f.x, blend), lerpf(f.prev_y, f.y, blend))
+		var at := view_point(Vector2(lerpf(f.prev_x, f.x, blend), lerpf(f.prev_y, f.y, blend)))
 		if v == null:
 			# (Looked up only for a new view: a big fight syncs dozens a frame.)
 			if not UnitSprites.has(f.card.id):
@@ -970,10 +1004,10 @@ func _sync_views(dt: float) -> void:
 			v.set_shaded(not _plain)
 			_views[key] = v
 			_units.add_child(v)
-			v.position = to_screen(at.x, at.y)
+			v.position = view_to_screen(at.x, at.y)
 			if walk_in and v.army:
 				# A new squad marches in from behind its army.
-				var back := 1.0 if f.team == 0 else -1.0
+				var back := 1.0 if f.team == home_team else -1.0
 				v.walk_to(at + Vector2(0, back * Feel.num("army", "walk_in_tiles", 5.0) * 1000.0), _time)
 			else:
 				fx.burst_spawn(v.position)
@@ -1349,7 +1383,7 @@ func _show_style(e: Dictionary) -> void:
 			if source != null:
 				source.hurt(dir, false)
 				fx.impact("pow", impact_spot(source, v, to), impact_size(source, Feel.num("impacts", "size_share", 0.45)), randf() < 0.5)
-				fx.number(number_spot(source, to), int(e.amount), "hurt_own" if source.team == 0 else "hurt_enemy", false, source.key,
+				fx.number(number_spot(source, to), int(e.amount), "hurt_own" if source.team == home_team else "hurt_enemy", false, source.key,
 					not _strong_on(source, int(e.amount)), number_room(v))
 		"shell":
 			if e.on:
@@ -1626,7 +1660,7 @@ func _schedule_hit(e: Dictionary) -> Dictionary:
 	var attacker := view_for_uid(e.from)
 	var hit := {"at": _time, "e": e, "target": target, "attacker": attacker, "after": [], "sim_at": _time, "read": false}
 	if attacker != null and attacker.defeat < 0.0 and not attacker.doomed:
-		var toward := Vector2(e.x - e.fx, e.y - e.fy)
+		var toward := view_dir(Vector2(e.x - e.fx, e.y - e.fy))
 		# A charge knocks enemies aside as it runs into them: no wind-up.
 		var delay := 0.0 if e.get("charge", false) else attacker.time_to_strike(_time, toward)
 		# Cerberus's other heads bite a moment after the first.
@@ -1721,7 +1755,7 @@ func _defeat_view(v: UnitView) -> void:
 		winner.gloat(_time)
 	Sound.play("death", -6.0, 0.15)
 	if not v.swarm:
-		_cheer((v.render_pos()), 0.75)
+		_cheer(view_point(v.render_pos()), 0.75)
 	shake(Feel.num("combat", "shake_defeat", 0.08))
 
 
@@ -1733,7 +1767,7 @@ func _land(hit: Dictionary) -> void:
 	var e: Dictionary = hit.e
 	var target: UnitView = hit.target if is_instance_valid(hit.target) else null
 	var attacker: UnitView = hit.attacker if is_instance_valid(hit.attacker) else null
-	var dir := Vector2(e.x - e.fx, e.y - e.fy).normalized()
+	var dir := view_dir(Vector2(e.x - e.fx, e.y - e.fy)).normalized()
 	var amount := int(e.amount)
 	var max_hp := float(hit.get("max_hp", 0))
 	var c := "combat"
@@ -1768,7 +1802,7 @@ func _land(hit: Dictionary) -> void:
 	# Busy fights keep the biggest hits' impacts (fx.allow_sparks).
 	if not quiet and (fx.allow_sparks(amount) or strong):
 		_impact(look, target, attacker, at, dir, strong, big or knockout)
-	var kind := "hurt_enemy" if target == null or target.team == 1 else "hurt_own"
+	var kind := "hurt_enemy" if target == null or target.team != home_team else "hurt_own"
 	# Only a strong hit gets a number of its own (smaller ones just add to a
 	# number already showing on that animal), never bigger than the animal
 	# that struck it, over the head of the one hit.
@@ -1969,8 +2003,8 @@ func _draw_arena(canvas: CanvasItem) -> void:
 	if not ground.is_empty():
 		# The rendered arena: the fenced field and themed scenery around it.
 		var area: Rect2 = ground.area
-		var top_left := to_screen(area.position.x * field_k, area.position.y * field_k)
-		var bottom_right := to_screen(area.end.x * field_k, area.end.y * field_k)
+		var top_left := view_to_screen(area.position.x * field_k, area.position.y * field_k)
+		var bottom_right := view_to_screen(area.end.x * field_k, area.end.y * field_k)
 		var art := Rect2(top_left, bottom_right - top_left)
 		canvas.draw_texture_rect(ground.texture, art, false)
 		# On a tall (or wide) screen the picture ends before the screen does:

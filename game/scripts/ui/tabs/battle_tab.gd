@@ -3,10 +3,11 @@ extends Control
 ## your arena (SquadStage: your deck's animals as live toys; tap one and it
 ## celebrates), your trophies toward the next arena (tap for the Trophy
 ## Road), the Draft Duel button (it opens the bans first once you own enough
-## animals, then your deck) and the four cage slots. Sizes: feel.json "menu".
+## animals, then your deck), Play a Friend, and the four cage slots. Sizes: feel.json "menu".
 
 const DECK_SCENE := "res://scenes/deck.tscn"
 const BAN_SCENE := "res://scenes/ban.tscn"
+const FRIEND_SCENE := "res://scenes/friend.tscn"
 const C := "menu"
 
 var _arena_holder: PanelContainer
@@ -59,6 +60,12 @@ func _ready() -> void:
 	pulse.tween_property(battle, "scale", Vector2(breathe, breathe), seconds).set_trans(Tween.TRANS_SINE)
 	pulse.tween_property(battle, "scale", Vector2.ONE, seconds).set_trans(Tween.TRANS_SINE)
 	column.add_child(UIKit.label("Pick 3 a round from your deck. First to 4 wins.", 22, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
+	# A Draft Duel against a friend on another phone (FriendScreen).
+	var friend := UIStyle.button("Play a Friend", "secondary", "tab_clan", -1, "small")
+	friend.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	friend.min_width = 320.0
+	friend.pressed.connect(func() -> void: Transition.go(FRIEND_SCENE))
+	column.add_child(friend)
 
 	_slots_row = UIKit.hbox(10)
 	column.add_child(_slots_row)

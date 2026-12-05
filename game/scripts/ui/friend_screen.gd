@@ -182,7 +182,7 @@ func _show_waiting(text: String, under: String, can_cancel := true) -> void:
 		_body.add_child(_big_button("Cancel", "secondary", "", _cancel))
 
 
-## The keypad: the digits typed so far, 1 to 9, back, 0, and Join.
+## The keypad: the digits typed so far, 1 to 9, Delete, 0, and Join.
 func _show_keypad(problem := "") -> void:
 	_clear()
 	_body.add_child(_text("Your friend's code", "large", Color.WHITE))
@@ -214,7 +214,7 @@ func _key(key: String) -> ChunkyButton:
 		button = UIStyle.button("Join", "primary")
 		_join_button = button
 	elif key == "<":
-		button = UIStyle.button("Back", "secondary", "", -1, "small")
+		button = UIStyle.button("Delete", "secondary", "", -1, "small")
 	else:
 		button = UIStyle.button(key, "secondary")
 		var font := Feel.count(C, "key_font", 60)

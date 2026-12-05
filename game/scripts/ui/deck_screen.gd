@@ -1,3 +1,4 @@
+class_name DeckScreen
 extends Control
 ## Before every Draft Duel match: your deck, the 8 animals your picks come
 ## from (your tools come along). Eight big slots at the top, filled with
@@ -8,9 +9,15 @@ extends Control
 ## START saves the deck and begins the match once all 8 slots are full.
 ## The collection sorts by Level, Rarity, Class or Biome (SortBar), in
 ## groups with a header each; the deck's own slots keep their order.
+## Opened from the home screen's Edit Team button (editing), it's the same
+## screen without a match: SAVE keeps the deck and goes back to the menu,
+## Back leaves it as it was.
 
 const MENU_SCENE := "res://scenes/main.tscn"
 const MATCH_SCENE := "res://scenes/draft.tscn"
+
+## Set before opening the screen to change your team with no match after.
+static var editing := false
 
 ## The deck's slots in order ("" for an empty one).
 var _deck: Array = []
@@ -23,9 +30,12 @@ var _collection: VBoxContainer
 var _sort: SortBar
 var _count: Label
 var _done: Button
+var _editing := false
 
 
 func _ready() -> void:
+	_editing = editing
+	editing = false
 	theme = UIStyle.theme()
 	add_child(UIStyle.backdrop())
 	_size = int(GameData.draft_rules.get("deck_size", 8))
@@ -49,7 +59,7 @@ func _ready() -> void:
 		MatchPlan.clear()
 		Transition.go(MENU_SCENE))
 	top.add_child(back)
-	var title := UIStyle.label("YOUR DECK", "title", Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	var title := UIStyle.label("YOUR TEAM" if _editing else "YOUR DECK", "title", Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
 	_count = UIStyle.label("", "large", UIStyle.color("gold"), HORIZONTAL_ALIGNMENT_RIGHT)
@@ -77,8 +87,8 @@ func _ready() -> void:
 	_collection.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_collection)
 
-	_done = UIKit.button("START", UIKit.YELLOW, 44, Vector2(400, 104))
-	_done.icon = UIKit.icon(GameData.ui_icon("tab_battle"))
+	_done = UIKit.button("SAVE" if _editing else "START", UIKit.GREEN if _editing else UIKit.YELLOW, 44, Vector2(400, 104))
+	_done.icon = UIKit.icon(GameData.ui_icon("check" if _editing else "tab_battle"))
 	_done.add_theme_constant_override("icon_max_width", 52)
 	_done.add_theme_constant_override("h_separation", 12)
 	_done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -184,7 +194,7 @@ func _save() -> void:
 		return
 	Profile.set_deck(_deck)
 	Sound.play("upgrade", -4.0)
-	Transition.go(MATCH_SCENE)
+	Transition.go(MENU_SCENE if _editing else MATCH_SCENE)
 
 
 ## An empty deck slot: a dashed card outline with a plus.

@@ -3,7 +3,8 @@ extends Control
 ## your arena (SquadStage: your deck's animals as live toys; tap one and it
 ## celebrates), your trophies toward the next arena (tap for the Trophy
 ## Road), the Draft Duel button (it opens the bans first once you own enough
-## animals, then your deck; Take Turns has no bans), which Draft Duel you
+## animals, then your deck; Take Turns has no bans), Edit Team (your deck,
+## with no match after: DeckScreen.editing), which Draft Duel you
 ## play (ModeSwitch: Classic or Take Turns), Play a Friend, and the four cage
 ## slots. Sizes: feel.json "menu".
 
@@ -50,6 +51,7 @@ func _ready() -> void:
 	# taking turns), then your deck of 8 (filled with your last one).
 	battle.pressed.connect(func() -> void:
 		MatchPlan.clear()
+		DeckScreen.editing = false
 		var owned := GameData.card_order.filter(func(id): return Profile.has_card(id) and not GameData.is_tool(id)).size()
 		var bans := BanPhase.unlocked(owned) and Profile.draft_mode() != "turns"
 		Transition.go(BAN_SCENE if bans else DECK_SCENE))
@@ -177,6 +179,18 @@ func _build_arena() -> void:
 	var name_label := UIKit.label(arena.name, 34, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	name_label.add_theme_constant_override("outline_size", 9)
 	sign_row.add_child(name_label)
+	# Edit Team, in the top corner: your deck of 8, changed and saved with
+	# no match after.
+	var edit_row := UIKit.hbox(0)
+	edit_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edit_row.add_child(UIKit.spacer())
+	var edit := UIStyle.button("Edit Team", "secondary", "tab_animals", -1, "small")
+	edit.pressed.connect(func() -> void:
+		MatchPlan.clear()
+		DeckScreen.editing = true
+		Transition.go(DECK_SCENE))
+	edit_row.add_child(edit)
+	stack.add_child(edit_row)
 	# (Along the bottom, on the grass in front of the squad: the fliers
 	# hover at the top.)
 	stack.add_child(UIKit.spacer())

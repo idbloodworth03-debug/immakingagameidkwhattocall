@@ -253,8 +253,8 @@ func _weakest_tool() -> int:
 
 # --- Fighting --------------------------------------------------------------
 
-## Call every fight tick. Now and then it looks for a good moment to rally
-## or use a tool.
+## Call every fight tick. Now and then it looks for a good moment to use a
+## tool.
 func update() -> void:
 	if duel.phase != "fight":
 		return
@@ -262,11 +262,6 @@ func update() -> void:
 	if _tool_wait > 0:
 		return
 	_tool_wait = _reaction()
-	if duel.rally_ready[team]:
-		var spot := _rally_spot()
-		if not spot.is_empty():
-			duel.rally(team, spot.x, spot.y)
-			return
 	for i in duel.tools[team].size():
 		if not bool(duel.tools_ready[team][i]):
 			continue
@@ -274,17 +269,6 @@ func update() -> void:
 		if not aim.is_empty():
 			duel.use_tool(team, i, aim.x, aim.y)
 			return
-
-
-## When to blow the War Horn (it rouses the whole army): once at least a
-## third of its army (and two or more) is in the thick of it. Where its
-## animals are fighting hardest, or {} for not yet.
-func _rally_spot() -> Dictionary:
-	var mine := duel.sim.units(team)
-	var fighting := mine.filter(func(f): return f.target != null and f.target.is_unit() and duel.sim.in_range(f, f.target))
-	if fighting.size() < maxi(2, mine.size() / 3):
-		return {}
-	return _best_cluster(fighting, 3 * T, func(_f): return 1.0)
 
 
 func _reaction() -> int:

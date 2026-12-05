@@ -10,8 +10,7 @@ itself (speeds, timing, luck) in `game/data/battle_rules.json`.
 An animal battler built around one mode, **Draft Duel**: a best-of-7 duel.
 Each round you make 3 picks from your deck (new animals, more of the ones
 you have, or stars for them), then watch your army fight on its own, an
-all-out war of whole groups of animals, and blow the War Horn when it
-counts. Every animal has a
+all-out war of whole groups of animals. Every animal has a
 class (Tank, Tank Destroyer, Ranged, Air or Specialist) that sets its row
 and what it beats. First to 4 round wins takes the match.
 
@@ -28,8 +27,8 @@ its own deck of 8 now.)
 
 The goal: a simple, clear game that feels like commanding an army. Armies
 fight on their own, as armies: every card is a whole group of its animal,
-and once the lines meet it's all-out war. Your choices are what to pick,
-and when to blow the War Horn. **Best of 7**: the first player
+and once the lines meet it's all-out war. Your choices are what to pick.
+**Best of 7**: the first player
 to win 4 rounds wins (at most 7 rounds; then the most wins, or a draw). The
 score is always big at the top: "2 - 1", with 4 pips each.
 
@@ -197,9 +196,8 @@ whose reach is at least 8 tiles (`back_reach` in `classes.json`
 "formation") gets a line of its own behind every other Ranged, so its
 range shows.
 
-You can blow the **War Horn** once (one tap: the whole army surges, biting
-harder, attacking faster and moving faster for a few seconds, with a horn
-and a banner). The camera frames the whole battle line, easing in as
+Once the fight starts it's the armies' own: nothing to press (the War Horn,
+a once-a-fight surge, was taken out). The camera frames the whole battle line, easing in as
 the armies close. The army that outlasts the other wins the round; at the
 bell (40 seconds), the one with more of itself left. Everyone marches,
 shoots and charges in unison; small random differences are kept only for
@@ -265,7 +263,9 @@ the bans): 8 big slots filled with your last deck, your collection below
 (tap a card to add or take it out). A slot that held a banned animal shows
 empty for you to fill, and banned animals are crossed out. START (once all
 8 slots are full) saves it and begins the match, so it's one tap if nothing
-changes.
+changes. **Edit Team**, over your squad on the home screen, opens the same
+screen with no match after: SAVE keeps the new deck and goes back to the
+menu (Back leaves it as it was).
 Round 1 offers exactly those 8, and you pick 3 to start. From round 2 the
 options are 4 animals from your deck's 8 (the computer gets the same).
 
@@ -867,7 +867,7 @@ jumping, crabs and gulls) and the Last Sanctuary (gold banners, string
 lights, fireworks). When the view already reaches the far fence (the
 line-up, a fight at the back) the camera eases a little further past it so
 the crowd shows; mid-field fights are framed as before. Big moments (the
-clash, a knockout, a strong hit, the War Horn) make the crowd hop and cheer
+clash, a knockout, a strong hit) make the crowd hop and cheer
 in a wave from where it happened, flags whip, lights flare, birds scatter,
 critters pop up and the Sanctuary sets off fireworks. Bigger set pieces
 (benches, logs, a fountain, a ranger station and a jeep, an igloo) are
@@ -882,7 +882,7 @@ disabled buttons are solid gray and light up in their color when they can
 be pressed.
 
 **On screen** there's only the score, the armies (a banner with its class
-icon over each group, health bars on hurt animals) and the War Horn; no
+icon over each group, health bars on hurt animals); no
 words float up over the field. After a fight the new score pops up big over
 the field and flies into the score bar.
 
@@ -980,7 +980,7 @@ match from the same seed (the host picks it) and send each other only their
 moves: picks, stars, extra squads, take-backs and Ready while picking (made
 at once on the phone that made them, and on the other as soon as they
 arrive: the armies come out the same whatever order they arrive in), and the
-War Horn and tools while fighting. A War Horn or tool goes off a few fight
+tools while fighting (when tools are on). A tool goes off a few fight
 ticks after it's pressed (`input_delay_ticks`, about a third of a second), at
 the same tick on both phones, and neither phone ever runs ahead of what it
 has heard from the other. After each fight the phones compare a fingerprint

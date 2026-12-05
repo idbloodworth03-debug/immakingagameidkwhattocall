@@ -1,7 +1,7 @@
 extends TestCase
 ## Armies in formation (scripts/battle/battle_army.gd): every card's group,
 ## places in the formation (one block across the field), the march in step,
-## volleys, the clash, the charge, ranks closing up and the War Horn.
+## volleys, the clash, the charge and ranks closing up.
 
 const T := BattleSim.TILE
 
@@ -208,16 +208,6 @@ func test_tank_destroyers_charge_the_tanks() -> void:
 	check(lions.all(func(f): return f.memory.get("charging", false)), "every Tank Destroyer")
 	m.step()
 	check(lions.all(func(f): return f.target == null or f.target.cls == "tank"), "for the enemy Tanks")
-
-
-func test_the_war_horn_rouses_the_whole_army() -> void:
-	var m := _sample()
-	check(m.rally(0, 8 * T, 12 * T), "blown")
-	for f in m.sim.units(0):
-		check(f.rage > 0, "%s surges" % f.card.id)
-	for f in m.sim.units(1):
-		check_eq(f.rage, 0, "not the enemy")
-	check(not m.rally(0, 8 * T, 12 * T), "once a fight")
 
 
 func test_armies_fight_to_the_end() -> void:

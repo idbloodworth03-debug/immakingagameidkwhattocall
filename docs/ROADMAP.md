@@ -57,6 +57,8 @@
 - [x] Big herds: the field grows and the camera zooms out, rows spread out without overlapping, effects are capped (biggest hits first), and the fight was made cheaper (draw calls in the biggest fight down from about 600 to under 200)
 - [x] The computer picks by counters and what its herd lacks (all five classes and tools get picked) and can't see your picks before the fight
 - [x] Take Turns: a second Draft Duel mode with no ban phase: one shared row, a pick each in turn on a 15-second clock, and an animal one player takes is theirs for the match (against rivals and friends)
+- [x] Edit Team on the home screen: your deck, changed and saved with no match after
+- [x] Lists scroll under a finger wherever it lands (on a button, a card, a row), and the War Horn is gone: nothing to press in a fight
 - [ ] Polish pass: smooth characters (new render pipeline; 3D models in battle; every card portrait re-rendered), bold solid colors (done), hold for info everywhere (done), a 3D animal viewer (done), arenas full of life (done)
 - [x] 3D animals in battle and everywhere they move: real 3D models instead of sprites (smooth on iPhone)
 - [ ] Painted portraits for the Rival Rangers (they're drawn in code for now)
@@ -78,7 +80,7 @@
 - [x] The main menu in the animals' toy look (November 2026): your squad standing on the home screen as live 3D toys, painted-wood panels, planks and popups on a sunny sky, toy coins, gems, cages, trophy and tab icons built in the animals' style (`tools/props`), and a new logo, app icon and splash screen made from the toys
 - [x] A version label (home screen corner, Profile) and a service worker that always loads the newest build
 - [x] Formations: Tank wall, Tank Destroyer line, Air over it, staggered Ranged ranks, Specialists on the flanks, heroes in the middle; squad banners; your army shown in formation while you pick, new squads marching in
-- [x] Battle phases: lineup and FIGHT!, the march in step, Ranged volleys, the clash, the Tank Destroyer charge, lines that hold and close up; the War Horn rouses the whole army; a camera that frames the battle line
+- [x] Battle phases: lineup and FIGHT!, the march in step, Ranged volleys, the clash, the Tank Destroyer charge, lines that hold and close up; a camera that frames the battle line
 - [x] Unison for every army action; random variety only for idle fidgets and faces
 - [x] Tuned with bot-vs-bot reports (power, class against class, whole matches): every rarity on its target, Tank Destroyers beat Tanks, each class wins about half its fights
 - [x] Big army test (Profile > Developer tools): 40 against 40 runs smoothly on an iPhone

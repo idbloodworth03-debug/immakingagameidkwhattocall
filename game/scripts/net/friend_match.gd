@@ -8,7 +8,7 @@ extends RefCounted
 ##   the phone that made it, and on the other as soon as it arrives. The
 ##   armies come out the same whatever order the two players' moves arrive
 ##   in (DraftMatch numbers its units afresh each time they line up).
-## - Fighting: the War Horn (or a tool) goes off input_delay_ticks fight
+## - Fighting: a tool goes off input_delay_ticks fight
 ##   ticks after it's pressed (online.json), at that same tick on both
 ##   phones. Each phone tells the other how far its moves are sent ("at":
 ##   every move up to that tick has gone), and never steps past what it has
@@ -48,7 +48,7 @@ var _told := {}
 var _sums := {}
 ## Moves made on the friend's behalf (or due ones) aren't sent back.
 var _replaying := false
-## This phone's fight moves pressed but not gone off yet ("rally", "tool<n>").
+## This phone's fight moves pressed but not gone off yet ("tool<n>").
 var _pending := {}
 var _quiet := 0.0
 var _ping_left := 0.0
@@ -140,8 +140,8 @@ func step() -> void:
 	_tell_at()
 
 
-## This phone pressed it and it hasn't gone off yet ("rally", or "tool" with
-## its index).
+## This phone pressed it and it hasn't gone off yet ("tool" with its
+## index).
 func is_pending(kind: String, index := 0) -> bool:
 	return _pending.has(_key(kind, [index]))
 
@@ -229,8 +229,6 @@ func _make(team: int, kind: String, args: Variant) -> bool:
 			return duel.undo(team)
 		"ready":
 			return duel.set_ready(team)
-		"rally":
-			return duel.rally(team, n.call(0), n.call(1))
 		"tool":
 			return duel.use_tool(team, n.call(0), n.call(1), n.call(2))
 	return false

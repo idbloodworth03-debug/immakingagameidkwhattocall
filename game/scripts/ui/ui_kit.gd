@@ -438,6 +438,9 @@ static func on_tap(control: Control, callback: Callable) -> void:
 	control.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
+				# A button inside it took this press (DragScroll).
+				if DragScroll.button_took_press():
+					return
 				press.position = event.global_position
 				press.down = true
 				press_squash(control)
@@ -447,7 +450,8 @@ static func on_tap(control: Control, callback: Callable) -> void:
 				# The release that ends a hold for info isn't a tap.
 				if HoldInfo.just_held():
 					return
-				if event.global_position.distance_to(press.position) < 24.0:
+				# A finger that moved further was scrolling (DragScroll).
+				if event.global_position.distance_to(press.position) < Feel.num("info", "move_pixels", 24.0):
 					Sound.play("select")
 					UIFx.tap(event.global_position)
 					callback.call()

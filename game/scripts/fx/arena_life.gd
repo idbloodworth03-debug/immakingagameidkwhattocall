@@ -7,8 +7,8 @@ extends Node2D
 ## world under the animals, so it never covers them, and it's skipped
 ## entirely while it's off screen.
 ##
-## Gentle loops all the time; big moments (a clash, a knockout, a strong hit,
-## the War Horn: cheer()) make the crowd hop and cheer in a wave from where
+## Gentle loops all the time; big moments (a clash, a knockout, a strong hit:
+## cheer()) make the crowd hop and cheer in a wave from where
 ## it happened, flags whip and the lights flare. Everything is a few small
 ## pictures (the crowd strips, tools/creatures/crowd.py) and simple shapes.
 

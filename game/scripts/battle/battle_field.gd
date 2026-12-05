@@ -79,7 +79,7 @@ var blend := 0.0
 ## and speeds a dragging ending up; it steps the fight at the same pace).
 var playback := 1.0
 ## What to light up: "" (nothing), "own_half" (where the player's animals
-## may start) or "field" (anywhere: aiming a tool or a Rally).
+## may start) or "field" (anywhere: aiming a tool).
 var highlight := ""
 
 var fx: FxLayer
@@ -1332,21 +1332,6 @@ func _show(e: Dictionary) -> void:
 			var at := to_screen(e.x, e.y)
 			fx.burst("puff", at, 10, 160.0, 0.6, 9.0, [Color("#c9b08a"), Color("#e6d3b0")], -40.0, 2.5)
 			Sound.play("alert", -4.0)
-		"war_horn":
-			# The whole army surges: a ring of its color sweeping out and
-			# every animal springing forward.
-			var color := team_color(int(e.team))
-			var middle := Vector2.ZERO
-			var count := 0
-			for v: UnitView in _views.values():
-				if v.team == int(e.team) and v.defeat < 0.0 and not v.doomed:
-					v.hop_in(_time)
-					middle += v.position
-					count += 1
-			if count > 0:
-				fx.effect("ring", middle / count, 5200 * s, color.lightened(0.3), 0.8, "", true)
-			shake(Feel.num("army", "war_horn_shake", 0.3))
-			_cheer(Vector2(_field_size().x / 2.0, 0.0), 1.0)
 
 
 ## The moments of the animals' attack styles (BattleStyles): a swipe across

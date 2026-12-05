@@ -12,7 +12,7 @@ extends Control
 ##   arrow to add a star), and the Fight! button, lit once all three picks
 ##   are made. Hold any card for a short line about it; tap your last pick
 ##   to take it back.
-## - Fight: the field, with the Rally button and your tools under it. Then
+## - Fight: the field, with your tools under it (when you have any). Then
 ##   a quick result, and back to picking.
 ##
 ## Take Turns (Profile.draft_mode(), or the host's choice against a friend;
@@ -1272,7 +1272,7 @@ func _time_up() -> void:
 		_timeout_bot = DraftBot.new(duel, me, _rng.randi(), 0.5, {})
 	_timeout_bot.pick()
 	Sound.play("whoosh", -4.0)
-	_banner("TIME'S UP!", UIStyle.color("danger"), Feel.count("choreography", "war_horn_banner_size", 72))
+	_banner("TIME'S UP!", UIStyle.color("danger"), Feel.count("choreography", "times_up_banner_size", 72))
 
 
 ## The turn bar: whose turn, and how much of the pick's time is left.
@@ -1480,12 +1480,6 @@ func _handle_events(events: Array) -> void:
 				get_tree().create_timer(lineup + 0.6).timeout.connect(func() -> void: _rival_says("start"))
 			"tool":
 				Sound.play("horn" if e.id == "air_horn" else "tool")
-			"rally":
-				# The War Horn: the whole army surges.
-				Sound.play("horn", 2.0)
-				Sound.play("boom", -6.0)
-				if int(e.team) == me:
-					_banner("WAR HORN!", UIStyle.color("gold"), Feel.count("choreography", "war_horn_banner_size", 72))
 			"round_over":
 				_selected_tool = -1
 				_field.highlight = ""
@@ -1610,29 +1604,25 @@ func _show_banner(text: String, color: Color, font_size: int) -> void:
 	tween.chain().tween_callback(title.queue_free)
 
 
-# --- The fight: Rally and tools -------------------------------------------------------
+# --- The fight: tools -------------------------------------------------------
 
-## The buttons under the field: Rally, then one per tool (each works once a
-## fight). Tap one, then the field.
+## The buttons under the field: one per tool (each works once a fight). Tap
+## one, then the field. No tools: no row, and the field has the room.
 func _refresh_actions() -> void:
-	# (Against a friend, the War Horn or a tool goes off a moment after it's
-	# pressed: it shows as used at once.)
-	var horn_ready: bool = duel.rally_ready[me] and not (friend != null and friend.is_pending("rally"))
+	# (Against a friend, a tool goes off a moment after it's pressed: it
+	# shows as used at once.)
 	var tools_ready: Array = duel.tools_ready[me].duplicate()
 	for i in tools_ready.size():
 		if friend != null and friend.is_pending("tool", i):
 			tools_ready[i] = false
-	var key := str([duel.phase, horn_ready, duel.tools[me], tools_ready, _selected_tool, _intro_left > 0.0])
+	var key := str([duel.phase, duel.tools[me], tools_ready, _selected_tool])
 	if key == _actions_key:
 		return
 	_actions_key = key
 	for child in _actions.get_children():
 		_actions.remove_child(child)
 		child.queue_free()
-	var rally := UIStyle.button("War Horn", "gold" if horn_ready and duel.phase == "fight" else "secondary", "war_horn")
-	rally.disabled = not horn_ready or duel.phase != "fight" or _intro_left > 0.0
-	rally.pressed.connect(_blow_war_horn)
-	_actions.add_child(rally)
+	_actions.visible = not duel.tools[me].is_empty()
 	for i in duel.tools[me].size():
 		var id: String = duel.tools[me][i]
 		var button := ChunkyButton.make("", "gold" if i == _selected_tool else "tool")
@@ -1650,17 +1640,6 @@ func _refresh_actions() -> void:
 			_selected_tool = -1 if _selected_tool == index else index
 			_field.highlight = "field" if _selected_tool >= 0 else "")
 		_actions.add_child(button)
-
-
-## The War Horn, once a fight: your whole army surges at once.
-func _blow_war_horn() -> void:
-	var army: BattleArmy = duel.sim.army
-	var x := duel.sim.width / 2
-	var y: int = army.front[me] if army != null else duel.sim.middle
-	_selected_tool = -1
-	_field.highlight = ""
-	if duel.rally(me, x, y):
-		_field.add_events(duel.sim.take_events())
 
 
 func _on_field_tapped(at: Vector2i) -> void:

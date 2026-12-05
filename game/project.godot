@@ -27,6 +27,7 @@ Sound="*res://scripts/autoload/sound.gd"
 UIFx="*res://scripts/autoload/ui_fx.gd"
 Transition="*res://scripts/autoload/transition.gd"
 HoldInfo="*res://scripts/autoload/hold_info.gd"
+DragScroll="*res://scripts/autoload/drag_scroll.gd"
 
 [debug]
 

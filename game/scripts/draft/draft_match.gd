@@ -20,7 +20,7 @@ extends RefCounted
 ##   Fight: each army lines up in formation (Tank wall in front, Tank
 ##   Destroyers behind it, Air over them, Ranged ranks at the back,
 ##   Specialists at the ends) and fights as one (BattleArmy). Each player
-##   can blow the War Horn once and use each tool once.
+##   can use each tool once.
 ##
 ##   Result: the herd that outlasts the other wins the round (at the bell,
 ##   the one with more of itself left).
@@ -69,8 +69,6 @@ var picks_left := [0, 0]
 ## "index" (herd or tool slot)}.
 var picks_made := [[], []]
 var ready := [false, false]
-## Each player's War Horn for this fight (true until used).
-var rally_ready := [true, true]
 var fight_tick := 0
 var fight_ticks := 0
 ## The fight tick each herd was wiped out (-1 while it still stands).
@@ -97,7 +95,7 @@ var _undo := [[], []]
 var _dice := [RandomNumberGenerator.new(), RandomNumberGenerator.new()]
 ## Online play (FriendMatch): told of each move as it's made
 ## (moved(team, kind, args)), so it can go to the other phone. A fight move
-## (the War Horn, a tool) by a player whose moves it holds back
+## (a tool) by a player whose moves it holds back
 ## (holds(team)) isn't made at once: the watcher makes it a few ticks later,
 ## at the same tick on both phones (later(team, kind, args)). Held weakly
 ## (watch()), as the watcher holds the match.
@@ -721,32 +719,9 @@ func use_tool(team: int, index: int, x: int, y: int) -> bool:
 	return true
 
 
-## The War Horn, once a fight: the whole army surges, biting harder,
-## attacking faster and running faster for a few seconds. (x, y) is only
-## where the screen shows it.
-func rally(team: int, x: int, y: int) -> bool:
-	if phase != "fight" or not rally_ready[team]:
-		return false
-	var w := watcher()
-	if w != null and w.holds(team):
-		return w.later(team, "rally", [x, y])
-	rally_ready[team] = false
-	var r: Dictionary = rules.rally
-	var duration := roundi(float(r.seconds) * sim.tps)
-	for f in sim.units(team):
-		f.rage = maxi(f.rage, duration)
-		f.rage_damage_pct = maxi(f.rage_damage_pct, int(r.damage_pct))
-		f.rage_speed_pct = maxi(f.rage_speed_pct, int(r.speed_pct))
-		f.rage_attack_pct = maxi(f.rage_attack_pct, int(r.attack_pct))
-	sim.events.append({"type": "war_horn", "team": team, "x": x, "y": y})
-	events.append({"type": "rally", "team": team, "x": x, "y": y})
-	return true
-
-
 func _start_fight() -> void:
 	_lay_out_herds()
 	_defeated_at_start = [int(sim.teams[0].defeated), int(sim.teams[1].defeated)]
-	rally_ready = [true, true]
 	for team in 2:
 		tools_ready[team] = tools[team].map(func(_id): return true)
 	wiped_at = [-1, -1]

@@ -7,7 +7,7 @@ extends Control
 ## the frame rate on screen. After each fight a line sums it up: frames a
 ## second on average, the slowest 1% of frames, how many frames missed 60 a
 ## second, and how long the game's own code took each frame (the rest is
-## drawing). Both sides blow their War Horn as the computer would.
+## drawing).
 ##
 ## ARMY_TEST_LOG=file (an environment variable, on a computer) writes the
 ## summaries to that file and quits after ARMY_TEST_FIGHTS fights;

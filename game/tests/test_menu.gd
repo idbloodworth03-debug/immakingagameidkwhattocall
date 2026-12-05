@@ -287,6 +287,22 @@ func test_the_menu_shows_your_squad_and_five_toy_tabs() -> void:
 	check(menu.find_children("*", "Backdrop", true, false).size() == 1, "under a sunny sky")
 
 
+## Edit Team on the home tab opens your deck with no match after: SAVE
+## takes you back to the menu.
+func test_the_home_tab_has_edit_team() -> void:
+	var menu := _menu()
+	var edits: Array = (menu._pages[2] as Control).find_children("*", "ChunkyButton", true, false).filter(func(b: ChunkyButton) -> bool: return b.text_label != null and b.text_label.text == "Edit Team")
+	check_eq(edits.size(), 1, "an Edit Team button over your squad")
+	for editing in [true, false]:
+		DeckScreen.editing = editing
+		var deck: DeckScreen = load("res://scenes/deck.tscn").instantiate()
+		_made.append(deck)
+		_host().add_child(deck)
+		check(not DeckScreen.editing, "it's for this visit only")
+		check_eq(deck._done.text, "SAVE" if editing else "START", "SAVE when editing your team, START before a match")
+		check_eq(deck._done.disabled, false, "your deck is full, ready to save")
+
+
 func test_the_cage_shelf_shows_toy_cages() -> void:
 	# A locked Golden Cage, a Crystal Cage ready to open, two empty slots.
 	Profile.data.cage_slots = [{"cage_id": "golden", "arena": 0, "unlock_at": 0.0}, {"cage_id": "crystal", "arena": 0, "unlock_at": 1.0}, null, null]

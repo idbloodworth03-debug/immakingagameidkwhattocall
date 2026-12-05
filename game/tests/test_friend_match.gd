@@ -6,18 +6,26 @@ extends TestCase
 
 ## Two phones joined by a line that holds each message back up to `delay`
 ## polls. Each phone's computer player plays its own team on it, at its own
-## pace (`pace`: the share of frames it gets to act on). Plays to the end
-## and returns both phones' matches and FriendMatches.
+## pace (`pace`: the share of frames it gets to act on), each side with
+## TOOLS to use in its fights (a fight move that goes off a moment after
+## it's pressed). Plays to the end and returns both phones' matches and
+## FriendMatches.
+const TOOLS := [["net", "air_horn"], ["medkit", "signal_flare"]]
+
+
 func _play(seed_value: int, delay: int, pace: Array, levels := [{}, {}]) -> Dictionary:
+	borrow_tools()
 	var links := LoopbackLink.pair(delay, seed_value)
 	var setup := {"levels": levels}
 	var duels := [DraftMatch.new(seed_value, setup), DraftMatch.new(seed_value, setup)]
+	for duel: DraftMatch in duels:
+		duel.tools = TOOLS.duplicate(true)
 	var friends := [FriendMatch.new(duels[0], 0, links[0]), FriendMatch.new(duels[1], 1, links[1])]
 	var bots := [DraftBot.new(duels[0], 0, seed_value * 3, 0.8), DraftBot.new(duels[1], 1, seed_value * 5, 0.8)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	# Each phone's War Horns: [round, the fight tick it went off on, team].
-	var horns := [[], []]
+	# Each phone's tools used: [round, the fight tick it went off on, team, tool].
+	var used := [[], []]
 	var read := [0, 0]
 	var frames := 0
 	while frames < 200000 and not (duels[0].phase == "over" and duels[1].phase == "over"):
@@ -39,8 +47,8 @@ func _play(seed_value: int, delay: int, pace: Array, levels := [{}, {}]) -> Dict
 						bots[p].update()
 						friend.step()
 						for e in duel.events.slice(read[p]):
-							if e.type == "rally":
-								horns[p].append([duel.round_number, duel.fight_tick, int(e.team)])
+							if e.type == "tool":
+								used[p].append([duel.round_number, duel.fight_tick, int(e.team), String(e.id)])
 						read[p] = duel.events.size()
 				"round_over":
 					if rng.randf() < 0.05:
@@ -49,11 +57,11 @@ func _play(seed_value: int, delay: int, pace: Array, levels := [{}, {}]) -> Dict
 	for _i in delay + 2:
 		for p in 2:
 			friends[p].poll(1.0 / 60.0)
-	return {"duels": duels, "friends": friends, "links": links, "frames": frames, "horns": horns}
+	return {"duels": duels, "friends": friends, "links": links, "frames": frames, "used": used}
 
 
-func _rallies(duel: DraftMatch, team: int) -> int:
-	return duel.events.filter(func(e): return e.type == "rally" and int(e.team) == team).size()
+func _tools_used(duel: DraftMatch, team: int) -> int:
+	return duel.events.filter(func(e): return e.type == "tool" and int(e.team) == team).size()
 
 
 func test_two_phones_play_the_same_match() -> void:
@@ -72,16 +80,16 @@ func test_two_phones_play_the_same_match() -> void:
 			check(not friend.out_of_sync, label + ": phone %d never out of step" % p)
 			check_eq(friend.fights_checked(), a.round_number, label + ": every fight checked on phone %d" % p)
 		for team in 2:
-			check(_rallies(a, team) > 0, label + ": team %d blew its War Horn" % team)
-			check_eq(_rallies(b, team), _rallies(a, team), label + ": team %d's War Horns on both phones" % team)
+			check(_tools_used(a, team) > 0, label + ": team %d used its tools" % team)
+			check_eq(_tools_used(b, team), _tools_used(a, team), label + ": team %d's tools on both phones" % team)
 
 
-## The War Horn goes off input_delay_ticks after it's pressed, at the same
-## tick on both phones.
-func test_war_horn_goes_off_at_the_same_tick() -> void:
+## A tool goes off input_delay_ticks after it's pressed, at the same tick
+## on both phones.
+func test_a_tool_goes_off_at_the_same_tick() -> void:
 	var got := _play(21, 5, [1.0, 0.7])
-	check(not got.horns[0].is_empty(), "War Horns were blown")
-	check_eq(got.horns[1], got.horns[0], "each on the same round and tick on both phones")
+	check(not got.used[0].is_empty(), "tools were used")
+	check_eq(got.used[1], got.used[0], "each on the same round and tick on both phones")
 	check_eq(got.duels[1].sim.tick, got.duels[0].sim.tick, "the same number of fight ticks")
 
 

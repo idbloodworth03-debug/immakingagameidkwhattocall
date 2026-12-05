@@ -44,7 +44,7 @@ var done := 0.0:
 	set(value):
 		done = value
 		queue_redraw()
-## 0..1: taken by the other player (Take Turns): a red lock over it.
+## 0..1: taken by the other player (Pick It): a red lock over it.
 var lost := 0.0:
 	set(value):
 		lost = value

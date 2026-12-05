@@ -25,7 +25,7 @@ extends RefCounted
 ##   Result: the herd that outlasts the other wins the round (at the bell,
 ##   the one with more of itself left).
 ##
-## Take Turns (mode "turns", draft_rules.json "turns"; no ban phase): the
+## Pick It (mode "turns", draft_rules.json "turns"; no ban phase): the
 ## two players pick from one shared row instead, one pick at a time, in turn
 ## (snake order: first, second, second, first, first, second), and an animal
 ## one player takes is theirs for the match: it's never offered to the other
@@ -40,7 +40,7 @@ const NO_WINNER := -1
 
 var rules: Dictionary
 var sim: BattleSim
-## "classic", or "turns" (Take Turns).
+## "classic", or "turns" (Pick It).
 var mode := "classic"
 var rng := RandomNumberGenerator.new()
 ## "pick", "fight", "round_over" or "over".
@@ -100,14 +100,14 @@ var _dice := [RandomNumberGenerator.new(), RandomNumberGenerator.new()]
 ## at the same tick on both phones (later(team, kind, args)). Held weakly
 ## (watch()), as the watcher holds the match.
 var _watcher: WeakRef = null
-## Take Turns: whose turn it is to pick (0 or 1; -1 while nobody is picking).
+## Pick It: whose turn it is to pick (0 or 1; -1 while nobody is picking).
 var turn := -1
-## Take Turns: who picks first this round (a coin flip in round 1, then
+## Pick It: who picks first this round (a coin flip in round 1, then
 ## each player in turn).
 var first_picker := 0
-## Take Turns: which player each taken animal belongs to (card id -> team).
+## Pick It: which player each taken animal belongs to (card id -> team).
 var claimed := {}
-## Take Turns: the animals the shared row comes from (both decks, topped up).
+## Pick It: the animals the shared row comes from (both decks, topped up).
 var shared_pool: Array = []
 var _turn_step := -1
 var _row_dice := RandomNumberGenerator.new()
@@ -180,12 +180,12 @@ func is_over() -> bool:
 	return phase == "over"
 
 
-## Take Turns (see the top).
+## Pick It (see the top).
 func taking_turns() -> bool:
 	return mode == "turns"
 
 
-## Take Turns' numbers (draft_rules.json "turns").
+## The numbers for Pick It (draft_rules.json "turns").
 func turn_rules() -> Dictionary:
 	return rules.get("turns", {})
 
@@ -467,7 +467,7 @@ func undo(team: int) -> bool:
 	return true
 
 
-## True if `team` has anything left it could pick (in Take Turns, on its
+## True if `team` has anything left it could pick (in Pick It, on its
 ## turn).
 func has_any_pick(team: int) -> bool:
 	if picks_left[team] <= 0:
@@ -481,12 +481,12 @@ func has_any_pick(team: int) -> bool:
 	return false
 
 
-## Take Turns: why `team` can't pick now because of whose turn it is.
+## Pick It: why `team` can't pick now because of whose turn it is.
 func _turn_says(team: int) -> String:
 	return "Not your turn" if taking_turns() and phase == "pick" and turn != team else ""
 
 
-## Take Turns: on to the next pick in the order (draft_rules.json "turns"
+## Pick It: on to the next pick in the order (draft_rules.json "turns"
 ## "order", then turn about), skipping a player with nothing left to pick;
 ## once neither has, both are ready and the fight starts.
 func _next_turn() -> void:
@@ -510,7 +510,7 @@ func _next_turn() -> void:
 			return
 
 
-## Take Turns: the animals of both decks (each once), topped up with the
+## Pick It: the animals of both decks (each once), topped up with the
 ## starting cards and then each arena's in turn to "pool_min" different
 ## animals, so the row never runs dry too soon. The same on both phones.
 func _shared_pool() -> Array:
@@ -530,7 +530,7 @@ func _shared_pool() -> Array:
 	return out
 
 
-## Take Turns: a round's shared row: `count` different animals nobody has
+## Pick It: a round's shared row: `count` different animals nobody has
 ## taken yet (rarer ones less often).
 func _roll_row(count: int) -> Array:
 	var free: Array = shared_pool.filter(func(id): return not claimed.has(id))

@@ -20,7 +20,7 @@ var host := false
 var mine: Dictionary = {}
 var theirs: Dictionary = {}
 var seed_value := -1
-## The kind of Draft Duel: "classic" or "turns" (Take Turns). The host's
+## The kind of Draft Duel: "classic" or "turns" (Pick It). The host's
 ## choice, sent with the start.
 var mode := "classic"
 ## Why it can't go on, in words for the screen ("" while all is well).

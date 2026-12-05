@@ -1,5 +1,5 @@
 extends TestCase
-## Take Turns (DraftMatch mode "turns", draft_rules.json "turns"): both
+## Pick It (DraftMatch mode "turns", draft_rules.json "turns"): both
 ## players pick from one shared row, one pick at a time, and an animal one
 ## takes is theirs for the match: never offered to the other again. No ban
 ## phase, no taking picks back, and the fight starts by itself.
@@ -9,7 +9,7 @@ func _animals() -> Array:
 	return GameData.card_order.filter(func(id): return not GameData.is_tool(id))
 
 
-## A Take Turns match between two different decks of 8.
+## A Pick It match between two different decks of 8.
 func _match(seed_value: int) -> DraftMatch:
 	var animals := _animals()
 	var decks := [animals.slice(0, 8), animals.slice(8, 16)]
@@ -141,8 +141,8 @@ func test_classic_has_no_turns() -> void:
 	check(m.can_pick(0, 0) == "" and m.can_pick(1, 0) == "", "both pick at once")
 
 
-## Two phones playing Take Turns against each other stay in step.
-func test_two_phones_take_turns_the_same() -> void:
+## Two phones playing Pick It against each other stay in step.
+func test_two_phones_play_pick_it_the_same() -> void:
 	for case in [[51, 0], [52, 6]]:
 		var seed_value: int = case[0]
 		var links := LoopbackLink.pair(case[1], seed_value)

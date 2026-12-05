@@ -412,7 +412,7 @@ func set_sort_choice(screen: String, key: String, desc: bool) -> void:
 
 
 ## The Draft Duel mode you play: "classic" (pick from your own options, at
-## the same time as your opponent) or "turns" (Take Turns: one shared row,
+## the same time as your opponent) or "turns" (Pick It: one shared row,
 ## a pick each in turn, no ban phase). Hosting a friend uses it too.
 func draft_mode() -> String:
 	var settings: Variant = data.get("settings", {})

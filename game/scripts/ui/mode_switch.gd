@@ -1,12 +1,12 @@
 class_name ModeSwitch
 extends VBoxContainer
 ## Which Draft Duel you play (Profile.draft_mode()): two buttons side by
-## side, Classic and Take Turns, the one you play lit up, with a line under
+## side, Classic and Pick It, the one you play lit up, with a line under
 ## them saying what it is. On the Battle tab and on the Play a Friend screen
 ## (the host's choice is the match's).
 
 const MODES := ["classic", "turns"]
-const NAMES := {"classic": "Classic", "turns": "Take Turns"}
+const NAMES := {"classic": "Classic", "turns": "Pick It"}
 const ICONS := {"classic": "tab_battle", "turns": "reroll"}
 const LINES := {
 	"classic": "Pick 3 a round from your deck. First to 4 wins.",

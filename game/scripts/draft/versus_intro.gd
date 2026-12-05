@@ -66,7 +66,7 @@ func _build_rival() -> Control:
 	var friend: bool = rival.get("friend", false)
 	var where := "FRIEND MATCH" if friend else String(arena.name).to_upper()
 	if String(rival.get("mode", "")) == "turns":
-		where += "  ·  TAKE TURNS"
+		where += "  ·  PICK IT"
 	box.add_child(_outlined(where, 22, Color.WHITE))
 	if rival.get("boss", false):
 		var ribbon_style := UIKit.raised(UIKit.GOLD, 12, 6)

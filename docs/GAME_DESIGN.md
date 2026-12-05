@@ -269,10 +269,10 @@ menu (Back leaves it as it was).
 Round 1 offers exactly those 8, and you pick 3 to start. From round 2 the
 options are 4 animals from your deck's 8 (the computer gets the same).
 
-### Take Turns
+### Pick It
 
 A second way to play Draft Duel, chosen under the DRAFT DUEL button
-(**Classic** or **Take Turns**, remembered in the profile; `ModeSwitch`).
+(**Classic** or **Pick It**, remembered in the profile; `ModeSwitch`).
 Rules in `scripts/draft/draft_match.gd` (mode "turns"), numbers in
 `draft_rules.json` "turns". There's **no ban phase**: DRAFT DUEL goes
 straight to your deck.
@@ -297,7 +297,7 @@ straight to your deck.
   pick for you. The rival takes a second or two over each of its picks.
 - No taking picks back and no Ready: the fight starts once neither player
   has a pick left (a player with nothing left to pick is skipped).
-- No tools are offered in Take Turns. Against a rival it counts for
+- No tools are offered in Pick It. Against a rival it counts for
   trophies like a Classic match; with a friend, the host chooses the mode.
 Every card
 fights at its level. The computer opponent builds its own deck of 8 from the
@@ -960,8 +960,8 @@ as a guide.
 friend on another phone, just for fun: no trophies, gold or cages. One of you
 taps **Host a Game** and gets a 4-digit code; the other taps **Join a Game**
 and types it in on a keypad. You each pick from your own deck at your own card
-levels; there's no ban phase. The host chooses Classic or Take Turns (the
-same switch as on the Battle tab); in Take Turns you share one row and take
+levels; there's no ban phase. The host chooses Classic or Pick It (the
+same switch as on the Battle tab); in Pick It you share one row and take
 turns, as above. Each of you sees the match from your own side:
 your army at the bottom in your color, the friend shown with their player icon
 and banner.

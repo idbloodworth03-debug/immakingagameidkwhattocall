@@ -5,7 +5,7 @@ extends Control
 ## The two phones find each other (PeerLink), say hello (FriendSession: who
 ## they are, their decks, the same build of the game), and both go to the
 ## match (DraftScreen picks the session up). Just for fun: no trophies.
-## The host chooses which Draft Duel (ModeSwitch: Classic or Take Turns).
+## The host chooses which Draft Duel (ModeSwitch: Classic or Pick It).
 ##
 ## Sizes: feel.json "friend".
 

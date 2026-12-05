@@ -15,7 +15,7 @@ extends Control
 ## - Fight: the field, with your tools under it (when you have any). Then
 ##   a quick result, and back to picking.
 ##
-## Take Turns (Profile.draft_mode(), or the host's choice against a friend;
+## Pick It (Profile.draft_mode(), or the host's choice against a friend;
 ## DraftMatch mode "turns"): the options are one row both players share, a
 ## pick each in turn. The title says whose turn it is, and in place of the
 ## Fight! button a bar drains as the pick's time runs out (when yours does,
@@ -99,13 +99,13 @@ var _army_sort: SortBar
 ## an animal to upgrade it).
 var _army_view: BattleField
 var _fight_button: ChunkyButton
-## Take Turns: whose turn it is and the pick's clock (in place of Fight!).
+## Pick It: whose turn it is and the pick's clock (in place of Fight!).
 var _turn_bar: _TurnBar
-## Take Turns: seconds left on this pick's clock, and which pick it's for.
+## Pick It: seconds left on this pick's clock, and which pick it's for.
 var _turn_left := 0.0
 var _turn_key := ""
 var _ticked := 0
-## Take Turns: makes your pick when your time runs out.
+## Pick It: makes your pick when your time runs out.
 var _timeout_bot: DraftBot
 var _flying := {}
 var _tip: Control
@@ -166,7 +166,7 @@ func _start_rival_match(auto: Dictionary) -> void:
 	opponent = MatchPlan.opponent if not MatchPlan.opponent.is_empty() else Opponents.next_for_player(_rng)
 	_banned = MatchPlan.banned.duplicate()
 	MatchPlan.clear()
-	# Take Turns has no ban phase (and for testing, ?mode=turns or classic).
+	# Pick It has no ban phase (and for testing, ?mode=turns or classic).
 	var mode := String(auto.get("mode", Profile.draft_mode()))
 	if mode == "turns":
 		_banned = []
@@ -1228,7 +1228,7 @@ class _CheckBadge:
 
 # --- Taking turns ----------------------------------------------------------------
 
-## Take Turns: each pick has its own clock (draft_rules.json "turns"
+## Pick It: each pick has its own clock (draft_rules.json "turns"
 ## turn_seconds), from when that turn starts on this phone, once the VS
 ## screen has gone. When yours runs out, the computer picks for you. The
 ## other player's clock runs on their side: the rival picks well within it,

@@ -3,9 +3,9 @@ extends Control
 ## your arena (SquadStage: your deck's animals as live toys; tap one and it
 ## celebrates), your trophies toward the next arena (tap for the Trophy
 ## Road), the Draft Duel button (it opens the bans first once you own enough
-## animals, then your deck; Take Turns has no bans), Edit Team (your deck,
+## animals, then your deck; Pick It has no bans), Edit Team (your deck,
 ## with no match after: DeckScreen.editing), which Draft Duel you
-## play (ModeSwitch: Classic or Take Turns), Play a Friend, and the four cage
+## play (ModeSwitch: Classic or Pick It), Play a Friend, and the four cage
 ## slots. Sizes: feel.json "menu".
 
 const DECK_SCENE := "res://scenes/deck.tscn"
@@ -64,7 +64,7 @@ func _ready() -> void:
 	var seconds := Feel.num("ui", "breathe_seconds", 1.8) / 2.0
 	pulse.tween_property(battle, "scale", Vector2(breathe, breathe), seconds).set_trans(Tween.TRANS_SINE)
 	pulse.tween_property(battle, "scale", Vector2.ONE, seconds).set_trans(Tween.TRANS_SINE)
-	# Classic or Take Turns, and what it is.
+	# Classic or Pick It, and what it is.
 	column.add_child(ModeSwitch.make())
 	# A Draft Duel against a friend on another phone (FriendScreen).
 	var friend := UIStyle.button("Play a Friend", "secondary", "tab_clan", -1, "small")

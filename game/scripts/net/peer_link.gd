@@ -14,7 +14,11 @@ extends FriendLink
 ## <signal_url>?key=&id=&token=; it answers OPEN (or ID-TAKEN, ERROR);
 ## send it {"type": "HEARTBEAT"} every few seconds; OFFER, ANSWER and
 ## CANDIDATE with a "dst" id go to that peer, arriving with "src" set (or
-## EXPIRE comes back if nobody has that id).
+## EXPIRE comes back if nobody has that id). The public server only passes
+## them on in the shape the PeerJS library itself sends (it hangs up on any
+## other): an offer or answer as {"sdp": {"type", "sdp"}, "type": "data",
+## "connectionId", ...}, a candidate as {"candidate": {"candidate", "sdpMid",
+## "sdpMLineIndex"}, "type": "data", "connectionId"}.
 
 ## The code the host shows and the joiner types in.
 var code := ""
@@ -35,6 +39,8 @@ var _candidates: Array = []  # the friend's, until its description is in
 var _heartbeat_left := 0.0
 var _connect_left := -1.0  # counting down once there's a friend to reach
 var _last_ms := 0
+## This connection's name on the signaling server (PeerJS's "connectionId").
+var _connection_id := ""
 
 
 ## A new code: code_digits digits, not starting with 0.
@@ -66,6 +72,7 @@ func _init(game_code: String, as_host: bool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	_my_id = prefix + code if hosting else "%sj%08x" % [prefix, rng.randi()]
+	_connection_id = "dc_%08x" % rng.randi()
 	var token := "%08x%08x" % [rng.randi(), rng.randi()]
 	var url := "%s?key=%s&id=%s&token=%s&version=1.5.4" % [_signal_url(), String(_settings.get("signal_key", "peerjs")), _my_id, token]
 	_last_ms = Time.get_ticks_msec()
@@ -197,15 +204,16 @@ func _heard_signal(m: Dictionary) -> void:
 			if not hosting or _friend_id != "":
 				return  # (someone else, after the friend: one friend at a time)
 			_friend_id = String(m.get("src", ""))
+			_connection_id = String(payload.get("connectionId", _connection_id))
 			if _start_rtc():
-				_rtc.set_remote_description("offer", String(payload.get("sdp", "")))
+				_rtc.set_remote_description("offer", _sdp_of(payload))
 				_remote_set = true
 				_add_candidates()
 				_connect_left = float(_settings.get("connect_seconds", 25.0))
 		"ANSWER":
 			if hosting or _rtc == null or String(m.get("src", "")) != _friend_id:
 				return
-			_rtc.set_remote_description("answer", String(payload.get("sdp", "")))
+			_rtc.set_remote_description("answer", _sdp_of(payload))
 			_remote_set = true
 			_add_candidates()
 		"CANDIDATE":
@@ -238,18 +246,31 @@ func _start_rtc() -> bool:
 
 func _on_description(type: String, sdp: String) -> void:
 	_rtc.set_local_description(type, sdp)
-	_to_friend("OFFER" if type == "offer" else "ANSWER", {"sdp": sdp})
+	var payload := {"sdp": {"type": type, "sdp": sdp}, "type": "data", "connectionId": _connection_id, "browser": "godot"}
+	if type == "offer":
+		payload.merge({"label": _connection_id, "reliable": true, "serialization": "json"})
+	_to_friend("OFFER" if type == "offer" else "ANSWER", payload)
 
 
 func _on_candidate(media: String, index: int, candidate: String) -> void:
-	_to_friend("CANDIDATE", {"media": media, "index": index, "candidate": candidate})
+	_to_friend("CANDIDATE", {"candidate": {"candidate": candidate, "sdpMid": media, "sdpMLineIndex": index},
+		"type": "data", "connectionId": _connection_id})
+
+
+## The offer's or answer's text (in {"sdp": {"type", "sdp"}}, or just a
+## string).
+static func _sdp_of(payload: Dictionary) -> String:
+	var sdp: Variant = payload.get("sdp", "")
+	return String(sdp.get("sdp", "")) if sdp is Dictionary else String(sdp)
 
 
 func _add_candidates() -> void:
 	if _rtc == null or not _remote_set:
 		return
 	for c in _candidates:
-		_rtc.add_ice_candidate(String(c.get("media", "")), int(c.get("index", 0)), String(c.get("candidate", "")))
+		var found: Variant = c.get("candidate", {})
+		var one: Dictionary = found if found is Dictionary else {}
+		_rtc.add_ice_candidate(String(one.get("sdpMid", "")), int(one.get("sdpMLineIndex", 0)), String(one.get("candidate", "")))
 	_candidates.clear()
 
 

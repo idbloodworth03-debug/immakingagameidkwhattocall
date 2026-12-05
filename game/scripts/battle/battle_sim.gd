@@ -1090,6 +1090,14 @@ func add_zone(zone: Dictionary) -> void:
 
 ## Takes everything off the field and ends lingering areas, ready for the
 ## next round.
+## Unit and group numbers start again from 1 (when the armies line up anew:
+## DraftMatch), so they depend only on what's on the field, not on how it
+## got there.
+func restart_ids() -> void:
+	_next_uid = 1
+	_next_group = 1
+
+
 func clear_units() -> void:
 	for f in fighters:
 		f.target = null

@@ -1,0 +1,15 @@
+{
+  "_note": "Playing a friend (FriendMatch, PeerLink). The host gets a code of code_digits digits and tells it to their friend. Both phones meet on a free public PeerJS signaling server (signal_url, signal_key; the host's id there is id_prefix + the code), swap what they need to connect, then talk directly over WebRTC (with ice_servers to find a way through home routers). Both phones run the same match from the same seed and send each other only their moves. In a fight a War Horn (or a tool) goes off input_delay_ticks fight ticks after it's pressed, on both phones at the same tick; a phone never runs more than that far ahead of the other. heartbeat_seconds: how often a phone tells the signaling server it's still there. ping_seconds: how often the phones tell each other they're still there; after quiet_seconds without a word the friend has left. connect_seconds: how long to try to reach the friend before giving up. wait_note_seconds: how long a fight waits for the friend's phone before saying so.",
+  "signal_url": "wss://0.peerjs.com/peerjs",
+  "signal_key": "peerjs",
+  "id_prefix": "denduel-",
+  "ice_servers": ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"],
+  "code_digits": 4,
+  "protocol": 1,
+  "input_delay_ticks": 6,
+  "heartbeat_seconds": 5.0,
+  "ping_seconds": 1.0,
+  "quiet_seconds": 12.0,
+  "connect_seconds": 25.0,
+  "wait_note_seconds": 1.5
+}

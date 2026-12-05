@@ -56,6 +56,7 @@ var ui_style: Dictionary = {}        # the design system (ui_style.json, see UIS
 var art: Dictionary = {}
 var sorting: Dictionary = {}       # how animals sort (sorting.json)
 var art_tests: Dictionary = {}     # outside art tried out next to ours (art_tests.json)
+var online: Dictionary = {}        # playing a friend: the connection and the sync (online.json)
 
 
 func _init() -> void:
@@ -136,6 +137,7 @@ func reload() -> void:
 	art = _load("art.json")
 	sorting = _load("sorting.json")
 	art_tests = _load("art_tests.json")
+	online = _load("online.json")
 	_paint()
 
 

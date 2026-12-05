@@ -85,6 +85,13 @@ var _undo := [[], []]
 ## Each team's own dice for its options, so one player's picks never
 ## change what the other is offered.
 var _dice := [RandomNumberGenerator.new(), RandomNumberGenerator.new()]
+## Online play (FriendMatch): told of each move as it's made
+## (moved(team, kind, args)), so it can go to the other phone. A fight move
+## (the War Horn, a tool) by a player whose moves it holds back
+## (holds(team)) isn't made at once: the watcher makes it a few ticks later,
+## at the same tick on both phones (later(team, kind, args)). Held weakly
+## (watch()), as the watcher holds the match.
+var _watcher: WeakRef = null
 
 
 ## `setup` may hold "levels" (two dictionaries of card id -> level; a card
@@ -294,6 +301,7 @@ func pick(team: int, slot: int, replace := -1, upgrade := false) -> bool:
 		var at := herd_index(team, card.id)
 		herds[team][at].stars = int(herds[team][at].stars) + 1
 		_picked(team, {"kind": "star", "id": card.id, "index": at, "slot": slot})
+		_moved(team, "pick", [slot, replace, upgrade])
 		return true
 	if can_pick(team, slot) != "":
 		return false
@@ -323,6 +331,7 @@ func pick(team: int, slot: int, replace := -1, upgrade := false) -> bool:
 			herds[team].append({"id": id, "stars": 1, "squads": 1})
 			made.index = herds[team].size() - 1
 	_picked(team, made)
+	_moved(team, "pick", [slot, replace, upgrade])
 	return true
 
 
@@ -348,6 +357,7 @@ func star(team: int, index: int) -> bool:
 	_save_undo(team)
 	herds[team][index].stars = int(herds[team][index].stars) + 1
 	_picked(team, {"kind": "star", "id": herds[team][index].id, "index": index, "slot": -1})
+	_moved(team, "star", [index])
 	return true
 
 
@@ -375,6 +385,7 @@ func reinforce(team: int, index: int) -> bool:
 	_save_undo(team)
 	herds[team][index].squads = int(herds[team][index].get("squads", 1)) + 1
 	_picked(team, {"kind": "squad", "id": herds[team][index].id, "index": index, "slot": -1})
+	_moved(team, "reinforce", [index])
 	return true
 
 
@@ -390,6 +401,7 @@ func undo(team: int) -> bool:
 	picks_left[team] += 1
 	_lay_out_herds()
 	events.append({"type": "undo", "team": team})
+	_moved(team, "undo", [])
 	return true
 
 
@@ -413,9 +425,25 @@ func set_ready(team: int) -> bool:
 		return false
 	ready[team] = true
 	events.append({"type": "ready", "team": team})
+	_moved(team, "ready", [])
 	if ready[0] and ready[1]:
 		_start_fight()
 	return true
+
+
+## Online play: `w` hears every move (see _watcher); null stops it.
+func watch(w: Object) -> void:
+	_watcher = weakref(w) if w != null else null
+
+
+func watcher() -> Object:
+	return _watcher.get_ref() if _watcher != null else null
+
+
+func _moved(team: int, kind: String, args: Array) -> void:
+	var w := watcher()
+	if w != null:
+		w.moved(team, kind, args)
 
 
 func _save_undo(team: int) -> void:
@@ -490,6 +518,10 @@ static func row_of(card_id: String) -> String:
 ## both formations fit.
 func _lay_out_herds() -> void:
 	sim.clear_units()
+	# (Numbered afresh each time, so the armies come out the same whatever
+	# order the picks came in: online, each phone hears the other's picks at
+	# its own moment.)
+	sim.restart_ids()
 	groups = [[], []]
 	var field: Dictionary = rules.get("field", {})
 	field_scale = BattleArmy.field_scale_for(herds, field)
@@ -550,6 +582,9 @@ func step() -> void:
 func use_tool(team: int, index: int, x: int, y: int) -> bool:
 	if phase != "fight" or index < 0 or index >= tools[team].size() or not bool(tools_ready[team][index]):
 		return false
+	var w := watcher()
+	if w != null and w.holds(team):
+		return w.later(team, "tool", [index, x, y])
 	var id: String = tools[team][index]
 	tools_ready[team][index] = false
 	ToolEffects.use(sim, team, GameData.get_card(id), sim.level_of(team, id), clampi(x, 0, sim.width), clampi(y, 0, sim.height))
@@ -563,6 +598,9 @@ func use_tool(team: int, index: int, x: int, y: int) -> bool:
 func rally(team: int, x: int, y: int) -> bool:
 	if phase != "fight" or not rally_ready[team]:
 		return false
+	var w := watcher()
+	if w != null and w.holds(team):
+		return w.later(team, "rally", [x, y])
 	rally_ready[team] = false
 	var r: Dictionary = rules.rally
 	var duration := roundi(float(r.seconds) * sim.tps)

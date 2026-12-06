@@ -48,7 +48,7 @@
   "star_bonus_pct": 60,
   "fight_seconds": 40,
   "bot": {
-    "_note": "How the computer opponent weighs a pick (scripts/draft/draft_bot.gd): a new animal starts at new_animal, another squad of one it has at squad, an upgrade at star (plus star_per_squad for each squad after the first), a tool at tool (plus tool_per_animal for each animal in its herd, at most 2; tool_swap when its belt is full). A card's power (its cost in animals.json, from 2 to 8) adds power per point above an ordinary 4.5. A class its herd doesn't have yet adds new_class; counters against your herd add up to 4 more. A Rival's style and some luck do the rest. A rival's deck has deck_favorite cards of its favorite class, at least one of every other class, and the rest its strongest picks.",
+    "_note": "How the computer opponent weighs a pick (scripts/draft/draft_bot.gd): a new animal starts at new_animal, another squad of one it has at squad, an upgrade at star (plus star_per_squad for each squad after the first), a tool at tool (plus tool_per_animal for each animal in its herd, at most 2; tool_swap when its belt is full). A card's power (its cost in animals.json, from 2 to 8) adds power per point above an ordinary 4.5. A class its herd doesn't have yet adds new_class; counters against your herd add up to 4 more, and the arena's ground (terrain.json favors) terrain times its favor for that class. A Rival's style and some luck do the rest. A rival's deck has deck_favorite cards of its favorite class, at least one of every other class, and the rest its strongest picks; it leans to the classes the arena's ground favors (deck_terrain times their favor).",
     "deck_favorite": 3,
     "new_animal": 5.0,
     "star": 4.0,
@@ -58,7 +58,9 @@
     "tool_per_animal": 0.25,
     "tool_swap": 1.0,
     "power": 0.6,
-    "new_class": 1.5
+    "new_class": 1.5,
+    "terrain": 1.5,
+    "deck_terrain": 2.0
   },
   "field": {
     "_note": "The field: width_tiles across and height_tiles long at its smallest (scale 1; a small field keeps the armies close and big on the screen). It grows for big herds, keeping its shape, when an army's lines wouldn't fit otherwise (battle_rules.json \"army\" start_gap from the middle and edge from the back; its longest line across the field), up to max_scale, and the camera zooms out to show it: max_scale is its zoom limit, so animals stay readable on a phone. The arena pictures (tools/creatures/arena.py) and the life round them (arena_life.json) are made for the smallest field.",

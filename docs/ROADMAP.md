@@ -44,6 +44,7 @@
 - [x] Your collection is your draft pool (now your deck of 8: see Phase 1d), and your cards fight at their levels (the opponent's are leveled to match)
 - [x] Abilities reworked for the new field (the Raccoon steals Acorns, the Hippo guards its own half, the Bison shoves)
 - [x] 12 arenas re-rendered as open, fenced fields
+- [x] Arena terrain: every arena's field has its own ground (water and snow that slow walkers, ice and paths that speed them up, grass and reeds that cover from shots, rocks to go round), shown before and during a match, played by the computer too
 - [x] Starters: pick up to 3 animals you own (within a 12-Acorn budget) to start the match with
 - [x] Your own shop each round, from your collection, with rerolls; both players shop at once
 - [x] Stars: train an animal for Acorns, or buy a copy for a free star (up to 3, +60% health and bite each)

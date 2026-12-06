@@ -36,13 +36,17 @@ func _init(draft_match: DraftMatch, bot_team: int, seed_value: int, bot_difficul
 ## its arena) that fit its personality: a few of its favorite class
 ## (draft_rules.json bot "deck_favorite"), then at least one of every other
 ## class, the rest its strongest picks. Tougher rivals (higher
-## `difficulty`) lean toward stronger cards; there's always some luck.
-static func build_deck(available: Array, bot_style: Dictionary, rng: RandomNumberGenerator, difficulty := 0.5, size := 8) -> Array:
+## `difficulty`) lean toward stronger cards, and every rival toward the
+## classes the ground of `arena` (the match's) favors (terrain.json
+## favors); there's always some luck.
+static func build_deck(available: Array, bot_style: Dictionary, rng: RandomNumberGenerator, difficulty := 0.5, size := 8, arena := "") -> Array:
 	var weights: Dictionary = GameData.draft_rules.get("bot", {})
 	var favorite := String(bot_style.get("favorite", ""))
 	var animals: Array = available.filter(func(id): return GameData.cards.has(id) and not GameData.is_tool(id))
+	var ground := Terrain.favors(arena)
 	var score := func(id: String) -> float:
-		return float(GameData.get_card(id).get("cost", 4)) * difficulty + rng.randf() * 3.0
+		return float(GameData.get_card(id).get("cost", 4)) * difficulty + rng.randf() * 3.0 \
+				+ float(ground.get(GameData.class_of(id), 0.0)) * float(weights.get("deck_terrain", 2.0))
 	var by_class := {}
 	for id in animals:
 		var cls := GameData.class_of(id)
@@ -79,9 +83,9 @@ static func build_deck(available: Array, bot_style: Dictionary, rng: RandomNumbe
 
 ## A rival's deck of `size`: from the animals unlocked up to its arena
 ## (topped up from the starting cards, then the earliest arenas' animals,
-## where too few are unlocked yet), leaning to its favorite class
-## (build_deck).
-static func rival_deck(arena_index: int, bot_style: Dictionary, rng: RandomNumberGenerator, difficulty := 0.5, size := 8, banned: Array = []) -> Array:
+## where too few are unlocked yet), leaning to its favorite class and the
+## classes the match's ground (`arena`, an id) favors (build_deck).
+static func rival_deck(arena_index: int, bot_style: Dictionary, rng: RandomNumberGenerator, difficulty := 0.5, size := 8, banned: Array = [], arena := "") -> Array:
 	var unlocked: Array = GameData.card_order.filter(func(id): return not GameData.is_tool(id) and not banned.has(id) and int(GameData.cards[id].unlock_arena_index) <= arena_index)
 	if unlocked.size() < size:
 		var more: Array = GameData.progression.get("starting_cards", []).duplicate()
@@ -93,7 +97,7 @@ static func rival_deck(arena_index: int, bot_style: Dictionary, rng: RandomNumbe
 				break
 			if not GameData.is_tool(id) and not unlocked.has(id) and not banned.has(id):
 				unlocked.append(id)
-	return build_deck(unlocked, bot_style, rng, difficulty, size)
+	return build_deck(unlocked, bot_style, rng, difficulty, size, arena)
 
 
 ## A personality trait from `style`, from -0.5 to 0.5 (0 = ordinary).
@@ -228,6 +232,9 @@ func _class_need(cls: String) -> float:
 			need = 0.7 * int(mine.get("ranged", 0)) - 0.4 * int(mine.get("tank", 0)) + 0.8
 		"specialist":
 			need = 0.8 - 0.4 * int(mine.get("specialist", 0))
+	# The arena's ground favors some classes (terrain.json favors): fliers
+	# over a river, fighters in tall grass.
+	need += float(Terrain.favors(duel.arena_id).get(cls, 0.0)) * float(GameData.draft_rules.get("bot", {}).get("terrain", 1.5))
 	return clampf(need, -2.0, 4.0) * lerpf(0.4, 1.0, difficulty)
 
 

@@ -51,7 +51,8 @@ func just_held() -> bool:
 	return Engine.get_process_frames() - _held_frame <= 1
 
 
-## What's under the finger: a card's (id, stars, level) or an animal's.
+## What's under the finger: a card's (id, stars, level) or an animal's,
+## or a patch of the arena's terrain ({"terrain": its look}).
 func target_at(point: Vector2) -> Dictionary:
 	var found := {}
 	var best_area := INF
@@ -82,6 +83,9 @@ func target_at(point: Vector2) -> Dictionary:
 		var view := field.view_at(point)
 		if view != null and view.fighter != null:
 			return {"id": view.id, "stars": view.stars, "level": view.fighter.level}
+		var look := field.terrain_at(point)
+		if look != "":
+			return {"terrain": look}
 	return {}
 
 
@@ -102,7 +106,10 @@ func _show_at(point: Vector2) -> void:
 	if target.is_empty():
 		return
 	hide_pop()
-	_pop = InfoPop.make(String(target.id), int(target.stars), int(target.level))
+	if target.has("terrain"):
+		_pop = InfoPop.make_terrain(String(target.terrain))
+	else:
+		_pop = InfoPop.make(String(target.id), int(target.stars), int(target.level))
 	add_child(_pop)
 	# Above the finger if there's room, else below; never off the screen.
 	var screen := get_viewport().get_visible_rect().size

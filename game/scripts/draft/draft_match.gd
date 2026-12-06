@@ -42,6 +42,9 @@ var rules: Dictionary
 var sim: BattleSim
 ## "classic", or "turns" (Pick It).
 var mode := "classic"
+## The arena the match is played in (arenas.json id): its ground (Terrain)
+## is the same in every fight of the match.
+var arena_id := ""
 var rng := RandomNumberGenerator.new()
 ## "pick", "fight", "round_over" or "over".
 var phase := ""
@@ -116,11 +119,13 @@ var _row_dice := RandomNumberGenerator.new()
 ## `setup` may hold "levels" (two dictionaries of card id -> level; a card
 ## not listed fights at its rarity's starting level), "pool" (the card ids
 ## both players draw from) or "pools" (one list per player), and "banned"
-## (animals nobody may use this match), and "mode" ("classic" or "turns").
+## (animals nobody may use this match), "mode" ("classic" or "turns") and
+## "arena" (its id: the ground the armies fight on; none, plain grass).
 func _init(seed_value: int, setup: Dictionary = {}, draft_rules: Dictionary = {}) -> void:
 	rules = draft_rules if not draft_rules.is_empty() else GameData.draft_rules
 	rng.seed = seed_value
 	mode = "turns" if String(setup.get("mode", "classic")) == "turns" else "classic"
+	arena_id = String(setup.get("arena", ""))
 	sim = BattleSim.new(setup.get("levels", [{}, {}]), seed_value)
 	var pool: Array = setup.get("pool", GameData.card_order)
 	var both: Array = setup.get("pools", [pool, pool])
@@ -653,6 +658,7 @@ func _lay_out_herds() -> void:
 	var field: Dictionary = rules.get("field", {})
 	field_scale = BattleArmy.field_scale_for(herds, field)
 	sim.set_size(field_scale, BattleArmy.base_size(field))
+	sim.terrain = Terrain.make(arena_id, sim.width, sim.height)
 	sim.army = BattleArmy.new(sim.rules, sim.tps)
 	sim.army.set_up(sim)
 	for team in 2:

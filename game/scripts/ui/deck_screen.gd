@@ -11,7 +11,8 @@ extends Control
 ## groups with a header each; the deck's own slots keep their order.
 ## Opened from the home screen's Edit Team button (editing), it's the same
 ## screen without a match: SAVE keeps the deck and goes back to the menu,
-## Back leaves it as it was.
+## Back leaves it as it was. Before a match it says what the arena's
+## terrain does (terrain.json tip), to build the deck for.
 
 const MENU_SCENE := "res://scenes/main.tscn"
 const MATCH_SCENE := "res://scenes/draft.tscn"
@@ -66,6 +67,8 @@ func _ready() -> void:
 	_count.custom_minimum_size = Vector2(90, 0)
 	top.add_child(_count)
 	column.add_child(top)
+	if not _editing:
+		column.add_child(_terrain_note())
 
 	# The deck sits on a darker tray, apart from the collection below.
 	var tray := UIKit.panel(UIStyle.color("deck_tray"), 10, 22)
@@ -95,6 +98,20 @@ func _ready() -> void:
 	_done.pressed.connect(_save)
 	column.add_child(_done)
 	_refresh()
+
+
+## The arena you'll play in and what its terrain does (nothing on plain
+## grass).
+func _terrain_note() -> Control:
+	var arena := GameData.get_arena(Profile.arena_index())
+	var tip := Terrain.tip(String(arena.get("id", "")))
+	var note := UIKit.panel(Color(UIKit.INK, Feel.num("pick", "terrain_tip_alpha", 0.62)), 12, 10)
+	note.visible = tip != ""
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var text := UIKit.paragraph("%s: %s" % [String(arena.get("name", "")), tip], Feel.count("pick", "deck_tip_size", 19), Color.WHITE)
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	note.add_child(text)
+	return note
 
 
 func _grid() -> GridContainer:

@@ -146,6 +146,7 @@ func _ready() -> void:
 	_dev_slow = float(auto.get("slow", 0.0))
 	Sound.play_music("battle")
 	var intro := VersusIntro.create(opponent)
+	intro.arena_id = String(_arena().id)
 	# While the VS screen covers everything, the screen under it isn't drawn.
 	_score_bar.visible = false
 	_pick_view.visible = false
@@ -174,14 +175,18 @@ func _start_rival_match(auto: Dictionary) -> void:
 	var mine: Array = DraftMatch.with_enough(Profile.get_deck().filter(func(id): return not _banned.has(id)) + Profile.owned_tools())
 	if String(auto.get("mine", "")) != "":
 		mine = DraftMatch.with_enough(_dev_ids(String(auto.mine)))
-	var theirs := _rival_pool(opponent, mine)
+	# In your arena, on its ground (for testing, ?arena=<id>).
+	var arena := String(GameData.get_arena(Profile.arena_index()).id)
+	if GameData.arena_index_by_id.has(String(auto.get("arena", ""))):
+		arena = String(auto.arena)
+	var theirs := _rival_pool(opponent, mine, arena)
 	if String(auto.get("theirs", "")) != "":
 		theirs = DraftMatch.with_enough(_dev_ids(String(auto.theirs)))
 	# (Taking turns, the rival can end up with any animal: its levels for
 	# all of them.)
 	var rival_cards: Array = theirs if mode != "turns" else GameData.card_order.filter(func(id): return not GameData.is_tool(id))
 	duel = DraftMatch.new(_rng.randi(), {"levels": [Profile.card_levels(), _opponent_levels(rival_cards, Opponents.level_drop(opponent), mine)],
-		"pools": [mine, theirs], "banned": _banned, "mode": mode})
+		"pools": [mine, theirs], "banned": _banned, "mode": mode, "arena": arena})
 	# An art test (art_tests.json, dev shortcuts only) fights at the level of
 	# the animal it plays as.
 	duel.sim.level_art_tests()
@@ -218,12 +223,13 @@ static func _friend_as_opponent(theirs: Dictionary) -> Dictionary:
 	}
 
 
-## The rival's cards: a deck of 8 that suits it (DraftBot.rival_deck) and
-## as many tools as the player has, from the tools unlocked in its arena.
-func _rival_pool(rival: Dictionary, player_pool: Array) -> Array:
+## The rival's cards: a deck of 8 that suits it and the ground it's played
+## on (`ground`: the arena's id; DraftBot.rival_deck) and as many tools as
+## the player has, from the tools unlocked in its arena.
+func _rival_pool(rival: Dictionary, player_pool: Array, ground := "") -> Array:
 	var arena := int(rival.get("arena_index", 0))
 	var size := int(GameData.draft_rules.get("deck_size", 8))
-	var deck := DraftBot.rival_deck(arena, rival.get("style", {}), _rng, float(rival.get("difficulty", 0.5)), size, _banned)
+	var deck := DraftBot.rival_deck(arena, rival.get("style", {}), _rng, float(rival.get("difficulty", 0.5)), size, _banned, ground)
 	var tools: Array = GameData.card_order.filter(func(id): return GameData.is_tool(id) and int(GameData.cards[id].unlock_arena_index) <= arena)
 	var want := maxi(int(GameData.draft_rules.offer_tools), player_pool.filter(func(id): return GameData.is_tool(id)).size())
 	while tools.size() > want:
@@ -380,11 +386,14 @@ func _build_pick_view() -> VBoxContainer:
 	_army_view.walk_in = true
 	_army_view.camera_max_zoom = Feel.num("pick", "army_max_zoom", 10.0)
 	_army_view.camera_min_tiles = Feel.num("pick", "army_min_tiles", 7.0)
-	_army_view.grass = Color(GameData.get_arena(Profile.arena_index()).color)
-	_army_view.arena_id = GameData.get_arena(Profile.arena_index()).id
+	_army_view.grass = Color(_arena().color)
+	_army_view.arena_id = _arena().id
 	_army_view.custom_minimum_size.y = Feel.num("pick", "army_height", 200.0)
 	_army_view.camera_margin = Feel.num("pick", "army_margin_tiles", 0.8)
 	_army_view.tapped.connect(_on_army_tapped)
+	var ground := Terrain.tip(String(_arena().id))
+	if ground != "":
+		_army_view.add_child(_terrain_tip(ground))
 	var army_box := UIStyle.inset(_army_view)
 	# It takes whatever room the options leave.
 	army_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -426,13 +435,37 @@ func _build_pick_view() -> VBoxContainer:
 	return view
 
 
+## What the arena's terrain does, over the top of your army's view (hold
+## the ground for more).
+func _terrain_tip(text: String) -> Control:
+	var chip := PanelContainer.new()
+	var style := UIKit.box(Color(UIKit.INK, Feel.num("pick", "terrain_tip_alpha", 0.62)), 12, 6)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	chip.add_theme_stylebox_override("panel", style)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var label := UIKit.paragraph(text, Feel.count("pick", "terrain_tip_size", 17), Color.WHITE)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(label)
+	chip.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 6)
+	# Over the field (drawn after it).
+	chip.z_index = 2
+	return chip
+
+
+## The arena the match is played in (the host's, against a friend).
+func _arena() -> Dictionary:
+	var index := int(GameData.arena_index_by_id.get(duel.arena_id, Profile.arena_index()))
+	return GameData.get_arena(index)
+
+
 func _build_fight_view() -> VBoxContainer:
 	var view := UIStyle.vbox("s")
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_field = BattleField.new()
 	_field.sim = duel.sim
-	_field.grass = Color(GameData.get_arena(Profile.arena_index()).color)
-	_field.arena_id = GameData.get_arena(Profile.arena_index()).id
+	_field.grass = Color(_arena().color)
+	_field.arena_id = _arena().id
 	_field.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_field.tapped.connect(_on_field_tapped)
 	_field.strong_hit.connect(_on_strong_hit)

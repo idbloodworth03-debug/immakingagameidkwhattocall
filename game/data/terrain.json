@@ -1,0 +1,437 @@
+{
+  "_note": "The ground of each arena's field (scripts/battle/terrain.gd), the same in every Draft Duel fight there. Four kinds: slow ground (walkers move at walk_pct of their speed: a whole army marches at the pace of its front rank's ground), fast ground (the same, faster), cover (an animal standing in it takes shot_pct of a shot's damage: a shot is an attack from beyond 1.5 tiles) and blocks (walkers go round them; fliers, diggers underground and shots pass over). A Ranger's charge or slide keeps its own pace. Each look is a kind with a name and a picture. A patch is placed in tiles from the middle of the field: x across (right as the near player sees it), y toward the near end; every patch off the middle gets a twin turned half way round (x and y flipped), so both sides meet the same ground. Shapes: circle (r), rect (w, h, round: how round its corners are) and band (h: across the whole field). Patches stay at their size when the field grows for big armies, so the armies always start clear of them (3.2 tiles from the middle). A block is a circle; keep blocks at least 2.2 tiles apart, and 2 tiles from the field's side or else reaching past it, so the biggest animal fits between. How it's drawn (scripts/battle/terrain_view.gd): a look with a ground is painted as that ground (grounds: its bank round the edge, bank_tiles wide; its fill; its deep middle, deep_inset_tiles in; glints that come and go, glints_per_tile of them, glint_tiles long, glint_speed, drifting glint_drift_tiles; its edge wavers by wobble_tiles; walkers in it ripple (wade: the ripples' color round their feet); props scattered spacing tiles apart at sizes between scale), an arena's grounds changing its colors there; a look with props has its pictures (art/terrain, tools/creatures/terrain_props.py) scattered spacing tiles apart at sizes between scale, over a tint (base); a patch may take other props (props: tall_grass_green, say). A block's prop is drawn as big as the block. tip: what the player is told about the arena; favors: how much more the computer wants each class there (draft_rules.json bot terrain).",
+  "kinds": {
+    "slow": {
+      "walk_pct": 55,
+      "says": "Walkers wade through at about half speed. Fliers and diggers cross freely."
+    },
+    "fast": {
+      "walk_pct": 140,
+      "says": "Walkers move 40% faster on it."
+    },
+    "cover": {
+      "shot_pct": 50,
+      "says": "Animals in it take half damage from shots."
+    },
+    "block": {
+      "says": "Walkers go round it. Fliers and shots pass over."
+    }
+  },
+  "looks": {
+    "river": {
+      "kind": "slow",
+      "name": "River",
+      "ground": "water"
+    },
+    "pond": {
+      "kind": "slow",
+      "name": "Pond",
+      "ground": "water"
+    },
+    "waterhole": {
+      "kind": "slow",
+      "name": "Waterhole",
+      "ground": "water"
+    },
+    "shallows": {
+      "kind": "slow",
+      "name": "Shallows",
+      "ground": "shallows"
+    },
+    "snowdrift": {
+      "kind": "slow",
+      "name": "Snowdrift",
+      "ground": "snow"
+    },
+    "ice": {
+      "kind": "fast",
+      "name": "Ice",
+      "ground": "ice"
+    },
+    "path": {
+      "kind": "fast",
+      "name": "Path",
+      "ground": "path"
+    },
+    "tall_grass": {
+      "kind": "cover",
+      "name": "Tall grass",
+      "props": "tall_grass",
+      "spacing": 0.42,
+      "scale": [
+        0.85,
+        1.15
+      ],
+      "base": "#3a4a1a38"
+    },
+    "reeds": {
+      "kind": "cover",
+      "name": "Reeds",
+      "props": "reeds",
+      "spacing": 0.45,
+      "scale": [
+        0.85,
+        1.1
+      ],
+      "base": "#1e4a3a40"
+    },
+    "ferns": {
+      "kind": "cover",
+      "name": "Ferns",
+      "props": "fern",
+      "spacing": 0.55,
+      "scale": [
+        0.55,
+        0.75
+      ],
+      "base": "#13401f40"
+    },
+    "rock": {
+      "kind": "block",
+      "name": "Rock",
+      "prop": "boulder"
+    },
+    "red_rock": {
+      "kind": "block",
+      "name": "Red rock",
+      "prop": "red_rock"
+    },
+    "flower_bed": {
+      "kind": "block",
+      "name": "Flower bed",
+      "prop": "flower_bed"
+    },
+    "shell_rock": {
+      "kind": "block",
+      "name": "Rock",
+      "prop": "shell_rock"
+    }
+  },
+  "grounds": {
+    "water": {
+      "bank": "#8c7450",
+      "bank_tiles": 0.14,
+      "fill": "#4aa8e0",
+      "deep": "#3088c8",
+      "deep_inset_tiles": 0.35,
+      "glint": "#e8f8ffcc",
+      "glints_per_tile": 0.5,
+      "glint_tiles": 0.32,
+      "glint_width_tiles": 0.04,
+      "glint_speed": 1.2,
+      "glint_drift_tiles": 0.08,
+      "wobble_tiles": 0.05,
+      "wade": "#e4f8ffb8"
+    },
+    "shallows": {
+      "bank": "#ecd8a0",
+      "bank_tiles": 0.16,
+      "fill": "#72d4e4",
+      "deep": "#56c2da",
+      "deep_inset_tiles": 0.5,
+      "glint": "#ffffffcc",
+      "glints_per_tile": 0.4,
+      "glint_tiles": 0.3,
+      "glint_width_tiles": 0.04,
+      "glint_speed": 1.0,
+      "glint_drift_tiles": 0.08,
+      "wobble_tiles": 0.05,
+      "wade": "#ffffffb8"
+    },
+    "snow": {
+      "bank": "#b4d0e6",
+      "bank_tiles": 0.1,
+      "fill": "#fbfdff",
+      "deep": "#eef5fb",
+      "deep_inset_tiles": 0.3,
+      "wobble_tiles": 0.07,
+      "props": "snow_mound",
+      "spacing": 1.0,
+      "scale": [
+        0.6,
+        0.9
+      ],
+      "wade": "#ffffffe0"
+    },
+    "ice": {
+      "bank": "#8cc0e0",
+      "bank_tiles": 0.08,
+      "fill": "#c2eafa",
+      "deep": "#aadcf4",
+      "deep_inset_tiles": 0.5,
+      "glint": "#ffffffdd",
+      "glints_per_tile": 0.35,
+      "glint_tiles": 0.5,
+      "glint_width_tiles": 0.05,
+      "glint_speed": 0.8,
+      "wobble_tiles": 0.03
+    },
+    "path": {
+      "bank": "#b89868",
+      "bank_tiles": 0.08,
+      "fill": "#dccba4",
+      "deep": "#e6d8b8",
+      "deep_inset_tiles": 0.25,
+      "wobble_tiles": 0.04
+    }
+  },
+  "arenas": {
+    "rescue_center": {
+      "tip": "Tall grass on both flanks: animals in it take half damage from shots.",
+      "favors": {
+        "tank": 0.3,
+        "tank_destroyer": 0.3
+      },
+      "patches": [
+        {
+          "look": "tall_grass",
+          "x": -3.9,
+          "y": 0.7,
+          "r": 1.3,
+          "props": "tall_grass_green"
+        }
+      ]
+    },
+    "city_park": {
+      "tip": "A path runs down the middle (walkers on it are faster) between two flower beds that walkers go round.",
+      "favors": {
+        "tank_destroyer": 0.5,
+        "tank": 0.3
+      },
+      "patches": [
+        {
+          "look": "path",
+          "x": 0,
+          "y": 0,
+          "w": 2.4,
+          "h": 16,
+          "round": 0
+        },
+        {
+          "look": "flower_bed",
+          "x": -3.4,
+          "y": 0.9,
+          "r": 0.75
+        }
+      ]
+    },
+    "prairie_fields": {
+      "tip": "Tall grass across the middle: fighters in it take half damage from shots. Bring fighters, not shooters.",
+      "favors": {
+        "tank": 0.6,
+        "tank_destroyer": 0.6,
+        "ranged": -0.6
+      },
+      "patches": [
+        {
+          "look": "tall_grass",
+          "x": 0,
+          "y": 0,
+          "h": 2.6
+        }
+      ]
+    },
+    "whispering_woods": {
+      "tip": "Mossy rocks split the middle (walkers go round, fliers fly over), with ferns to hide in on the flanks.",
+      "favors": {
+        "air": 0.8
+      },
+      "patches": [
+        {
+          "look": "rock",
+          "x": -2.6,
+          "y": 0.6,
+          "r": 0.9
+        },
+        {
+          "look": "ferns",
+          "x": -4.6,
+          "y": -1.5,
+          "r": 0.9
+        }
+      ]
+    },
+    "misty_marsh": {
+      "tip": "A river runs across the middle: walkers wade through it slowly while Ranged and Air get to work.",
+      "favors": {
+        "ranged": 0.8,
+        "air": 0.8
+      },
+      "patches": [
+        {
+          "look": "river",
+          "x": 0,
+          "y": 0,
+          "h": 2.0
+        },
+        {
+          "look": "reeds",
+          "x": -4.4,
+          "y": 1.6,
+          "r": 0.9
+        }
+      ],
+      "grounds": {
+        "water": {
+          "bank": "#6a6448",
+          "fill": "#3e9a98",
+          "deep": "#2e7c7c"
+        }
+      }
+    },
+    "sunbaked_savanna": {
+      "tip": "A waterhole slows the middle; tall grass on the flanks shields fighters from shots.",
+      "favors": {
+        "air": 0.5
+      },
+      "patches": [
+        {
+          "look": "waterhole",
+          "x": 0,
+          "y": 0,
+          "r": 1.5
+        },
+        {
+          "look": "tall_grass",
+          "x": -4.0,
+          "y": 1.2,
+          "r": 1.2
+        }
+      ],
+      "grounds": {
+        "water": {
+          "bank": "#b88a50"
+        }
+      }
+    },
+    "red_rock_canyon": {
+      "tip": "Red rocks close in the flanks: the fight funnels through the middle, where Splash and Ranged hit crowds.",
+      "favors": {
+        "ranged": 0.6,
+        "specialist": 0.6,
+        "air": 0.4
+      },
+      "patches": [
+        {
+          "look": "red_rock",
+          "x": -5.4,
+          "y": 0.4,
+          "r": 1.8
+        }
+      ]
+    },
+    "frozen_tundra": {
+      "tip": "A frozen lake in the middle speeds walkers up; snowdrifts on the flanks slow them down.",
+      "favors": {
+        "tank_destroyer": 0.6,
+        "tank": 0.4
+      },
+      "patches": [
+        {
+          "look": "ice",
+          "x": 0,
+          "y": 0,
+          "w": 7.0,
+          "h": 3.0,
+          "round": 1.2
+        },
+        {
+          "look": "snowdrift",
+          "x": -4.6,
+          "y": 1.0,
+          "r": 1.2
+        }
+      ],
+      "grounds": {
+        "snow": {
+          "bank": "#9ebcd6"
+        }
+      }
+    },
+    "emerald_jungle": {
+      "tip": "Thick ferns everywhere in the middle: fighters in them take half damage from shots.",
+      "favors": {
+        "tank": 0.5,
+        "tank_destroyer": 0.6,
+        "ranged": -0.5
+      },
+      "patches": [
+        {
+          "look": "ferns",
+          "x": -2.6,
+          "y": 0.9,
+          "r": 1.6
+        }
+      ]
+    },
+    "cloudpeak_mountains": {
+      "tip": "A snowfield across the middle slows walkers; boulders split the way. Fliers rule the peaks.",
+      "favors": {
+        "air": 0.8,
+        "ranged": 0.4
+      },
+      "patches": [
+        {
+          "look": "snowdrift",
+          "x": 0,
+          "y": 0,
+          "h": 1.4
+        },
+        {
+          "look": "rock",
+          "x": -3.0,
+          "y": 0.5,
+          "r": 1.0
+        }
+      ]
+    },
+    "coral_coast": {
+      "tip": "Shallows on both flanks slow walkers: the dry middle, between two rocks, is where the fight is.",
+      "favors": {
+        "air": 0.6,
+        "specialist": 0.4
+      },
+      "patches": [
+        {
+          "look": "shallows",
+          "x": -4.7,
+          "y": 0,
+          "w": 2.6,
+          "h": 7.0,
+          "round": 1.0
+        },
+        {
+          "look": "shell_rock",
+          "x": -1.6,
+          "y": 1.6,
+          "r": 0.6
+        }
+      ]
+    },
+    "last_sanctuary": {
+      "tip": "A bit of everything: a pond in the middle, rocks to go round and tall grass to hide in.",
+      "favors": {},
+      "patches": [
+        {
+          "look": "pond",
+          "x": 0,
+          "y": 0,
+          "r": 1.2
+        },
+        {
+          "look": "rock",
+          "x": -3.4,
+          "y": 1.0,
+          "r": 0.8
+        },
+        {
+          "look": "tall_grass",
+          "x": -4.4,
+          "y": -1.8,
+          "r": 1.0,
+          "props": "tall_grass_green"
+        }
+      ]
+    }
+  }
+}

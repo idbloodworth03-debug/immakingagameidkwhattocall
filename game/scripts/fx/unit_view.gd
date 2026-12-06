@@ -1760,6 +1760,16 @@ func draw_ground(canvas: CanvasItem, badges: Array) -> void:
 	var t := _tuning()
 	var shadow_w := radius * t.shadow_width * (1.0 - air * 0.5)
 	GroundArt.draw(canvas, GroundArt.Cell.SHADOW, at, shadow_w * 1.1, 0.42, Color(0.05, 0.1, 0.05, t.shadow_alpha * 1.3 * (1.0 - air) * fade))
+	# Wading through the arena's water or snow (Terrain): ripples spread
+	# round its feet.
+	var sim := field.sim
+	if f != null and air <= 0.0 and sim != null and sim.terrain != null and BattleSim.walks(f):
+		var wade := TerrainView.wade_color(sim.terrain, f.x, f.y)
+		if wade.a > 0.0:
+			var spread := fposmod(Time.get_ticks_msec() / 1000.0 * Feel.num(c, "wade_speed", 1.1) + f.uid * 0.37, 1.0)
+			GroundArt.draw_ring(canvas, GroundArt.Cell.RING, at, radius * 0.95, t.team_ring_flat, Color(wade, wade.a * fade))
+			GroundArt.draw_ring(canvas, GroundArt.Cell.RING, at, radius * (0.95 + 0.6 * spread), t.team_ring_flat,
+					Color(wade, wade.a * (1.0 - spread) * fade))
 	# Team ring: a thin oval on the ground under its feet, smaller than the
 	# animal (feel.json "characters" team_ring_size, a share of its
 	# footprint; team_ring_flat, how flat). Its side shows mostly on its body

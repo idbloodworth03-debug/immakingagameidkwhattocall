@@ -573,7 +573,7 @@ func before_tick(sim: BattleSim) -> void:
 		# through each other). Ranks that are shooting stay where they are;
 		# the others catch up.
 		var dir := -1 if team == 0 else 1
-		var moved := 0 if holding[team] or by_team[team].is_empty() else pace
+		var moved := 0 if holding[team] or by_team[team].is_empty() else pace * _ground_pct(sim, by_team[team], team) / 100
 		if moved > 0 and not by_team[1 - team].is_empty():
 			var room: int = (int(front[team]) - int(front[1 - team])) * -dir - contact
 			moved = clampi(room, 0, moved)
@@ -752,6 +752,21 @@ func update_unit(sim: BattleSim, f: BattleSim.Fighter) -> void:
 		return
 	var step := maxi(sim.current_speed(f), pace * catch_up_pct / 100)
 	sim.move_toward_point(f, place, step)
+
+
+## How fast `team`'s army marches over the ground (Terrain), in percent:
+## at the pace of the ground under its front rank's walkers (a river or
+## snow slows the whole army, ice speeds it).
+func _ground_pct(sim: BattleSim, members: Array, team: int) -> int:
+	if sim.terrain == null:
+		return 100
+	var total := 0
+	var count := 0
+	for f: BattleSim.Fighter in members:
+		if f.memory.rank == front_rank[team] and BattleSim.walks(f) and not f.memory.get("free", false):
+			total += sim.terrain.walk_pct(f.x, f.y)
+			count += 1
+	return total / count if count > 0 else 100
 
 
 ## Whether the all-out war is on: everyone fights, nobody keeps its place.
@@ -1141,6 +1156,9 @@ func _spot(sim: BattleSim, f: BattleSim.Fighter, t: BattleSim.Fighter) -> Vector
 		var sx := t.x + rx * ring / 1000
 		var sy := t.y + ry * ring / 1000
 		if sx < f.radius or sx > sim.width - f.radius or sy < f.radius or sy > sim.height - f.radius:
+			continue
+		# (Not in a rock.)
+		if sim.terrain != null and not flying and sim.terrain.blocked(sx, sy, maxi(f.radius, f.half)):
 			continue
 		var open := true
 		for o: BattleSim.Fighter in near:

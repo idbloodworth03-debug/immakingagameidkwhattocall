@@ -57,6 +57,7 @@ var art: Dictionary = {}
 var sorting: Dictionary = {}       # how animals sort (sorting.json)
 var art_tests: Dictionary = {}     # outside art tried out next to ours (art_tests.json)
 var online: Dictionary = {}        # playing a friend: the connection and the sync (online.json)
+var terrain: Dictionary = {}       # each arena's ground: slow, fast, cover and rocks (terrain.json)
 
 
 func _init() -> void:
@@ -138,6 +139,7 @@ func reload() -> void:
 	sorting = _load("sorting.json")
 	art_tests = _load("art_tests.json")
 	online = _load("online.json")
+	terrain = _load("terrain.json")
 	_paint()
 
 

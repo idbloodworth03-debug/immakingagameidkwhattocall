@@ -4,12 +4,15 @@ extends Control
 ## name, class icon, rarity, stars, squad size ("×3"), its biome's badge
 ## (off the card's front), its attack style in one line, and bars for
 ## Health, Damage, Speed and Range, pictures rather than numbers. A Ranger
-## tool shows its name, rarity and what it does.
+## tool shows its name, rarity and what it does; a patch of an arena's
+## terrain (make_terrain) its name and what it does.
 ## Sizes and colors: feel.json "info".
 
 const BAR_ICONS := {"health": "stat_health", "damage": "stat_damage", "speed": "stat_speed", "range": "stat_range"}
 
 var card_id := ""
+## A look of terrain.json's, when it's about a patch of ground.
+var terrain := ""
 var stars := 0
 var level := 1
 var _bars := {}
@@ -30,6 +33,18 @@ static func make(id: String, star_count := 0, at_level := -1) -> InfoPop:
 	pop.custom_minimum_size = pop.size
 	if not GameData.is_tool(id):
 		pop._bars = bars(id, pop.level)
+	return pop
+
+
+## The popup for a patch of an arena's terrain (terrain.json look
+## `look_id`): its name, and what it does.
+static func make_terrain(look_id: String) -> InfoPop:
+	var pop := InfoPop.new()
+	pop.terrain = look_id
+	pop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var size_list: Array = GameData.feel.get("info", {}).get("size", [460, 276])
+	pop.size = Vector2(float(size_list[0]), float(GameData.feel.get("info", {}).get("terrain_height", 150)))
+	pop.custom_minimum_size = pop.size
 	return pop
 
 
@@ -88,6 +103,9 @@ func _ready() -> void:
 
 
 func _draw() -> void:
+	if terrain != "":
+		_draw_terrain()
+		return
 	var card := GameData.get_card(card_id)
 	var is_tool := GameData.is_tool(card_id)
 	var w := size.x
@@ -171,6 +189,24 @@ func _draw() -> void:
 		var fill := Rect2(track.position, Vector2(track.size.x * float(_bars.get(key, 0.0)), track.size.y))
 		draw_style_box(_box(UIStyle.color("stat_" + key), 7), fill)
 		draw_style_box(_box(UIStyle.color("stat_" + key).lightened(0.35), 4), Rect2(fill.position + Vector2(3, 2), Vector2(maxf(0.0, fill.size.x - 6), 4)))
+
+
+## A patch of terrain: its name on a band of its kind's color, and what it
+## does.
+func _draw_terrain() -> void:
+	var about := Terrain.about(terrain)
+	var kind := String(GameData.terrain.get("looks", {}).get(terrain, {}).get("kind", ""))
+	var band_color := Color(String(GameData.feel.get("info", {}).get("terrain_colors", {}).get(kind, "#5a7a4a")))
+	var panel := Rect2(Vector2.ZERO, size)
+	draw_style_box(_box(UIKit.INK, 26), panel.grow(4))
+	draw_style_box(_box(UIKit.DEEP, 24), panel)
+	var band := Rect2(Vector2.ZERO, Vector2(size.x, 62))
+	var band_style := _box(band_color, 24)
+	band_style.corner_radius_bottom_left = 0
+	band_style.corner_radius_bottom_right = 0
+	draw_style_box(band_style, band)
+	_outlined(UIKit.DISPLAY_FONT, String(about.name), Vector2(18, 43), 30, Color.WHITE, size.x - 36)
+	_wrapped(UIKit.body_font(), String(about.says), Vector2(18, 96), size.x - 36, 21, UIKit.TEXT_DIM)
 
 
 func _box(color: Color, radius: int) -> StyleBoxFlat:

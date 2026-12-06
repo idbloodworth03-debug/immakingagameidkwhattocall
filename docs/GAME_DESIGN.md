@@ -495,6 +495,55 @@ you can't drop back below it. The top two arenas don't, to keep some stakes.
 New players start with the 8 starting animals (see Draft Duel); the rest are
 found in cages.
 
+### Terrain
+
+Every arena's field has ground of its own (`game/data/terrain.json`), so
+where you fight changes what you should bring. Four kinds:
+
+- **Slow ground** (river, pond, waterhole, shallows, snowdrift): walkers
+  wade through at 55% speed. A marching army keeps pace with its front rank,
+  so the whole block slows down crossing it. Fliers and diggers underground
+  cross freely.
+- **Fast ground** (ice, a path): walkers move 40% faster.
+- **Cover** (tall grass, reeds, ferns): an animal standing in it takes half
+  damage from shots (attacks from beyond 1.5 tiles). Bites and claws are
+  unchanged. A leafy shield flashes when cover softens a shot.
+- **Rocks** (boulders, red rocks, flower beds): walkers go round them.
+  Fliers, diggers and shots pass over.
+
+| Arena | Ground | Plays to |
+|---|---|---|
+| Rescue Center | Tall grass on both flanks | Tanks, Tank Destroyers |
+| City Park | A fast path down the middle between two flower beds | Tank Destroyers |
+| Prairie Fields | A band of tall grass across the middle | fighters, not shooters |
+| Whispering Woods | Rocks split the middle, ferns on the flanks | Air |
+| Misty Marsh | A river across the middle, reeds on the flanks | Ranged, Air |
+| Sunbaked Savanna | A waterhole in the middle, tall grass on the flanks | Air |
+| Red Rock Canyon | Big red rocks close in the flanks | Ranged, Specialists |
+| Frozen Tundra | A frozen lake (fast) in the middle, snowdrifts (slow) on the flanks | Tank Destroyers, Tanks |
+| Emerald Jungle | Thick ferns in the middle | Tanks, Tank Destroyers |
+| Cloudpeak Mountains | A snowfield across the middle, boulders | Air, Ranged |
+| Coral Coast | Shallows on both flanks, rocks by the middle | Air, Specialists |
+| Last Sanctuary | A pond, rocks and tall grass: a bit of everything | anything |
+
+Both sides always meet the same ground: every patch off the middle has a
+twin turned half way round. Patches keep their size when the field grows for
+big armies, and the armies always start clear of them. Against a friend you
+play on the host's arena.
+
+The player sees it everywhere it matters: the deck screen before a match and
+the VS screen say what the arena's ground does, the pick screen shows it over
+the army's view, and holding any patch of ground (picking or fighting) shows
+its name and what it does. Animals wading through water or snow ripple.
+
+The computer plays the ground too: a rival's deck leans to the classes the
+arena favors (`favors` in terrain.json, `deck_terrain` in draft_rules.json
+"bot"), and so do its picks (`terrain`).
+
+The props are rendered in Blender like the arena scenery
+(`tools/creatures/terrain_props.py`, into `game/art/terrain/`); water, ice,
+snow and paths are painted by the game (`scripts/battle/terrain_view.gd`).
+
 ### The home screen
 
 The Battle tab is home. Your deck's animals stand together in your arena as
@@ -992,6 +1041,6 @@ with a message.
 
 1. **Match length:** best of 7 runs about 5 rounds against the bot, with fights of about 21 seconds. Real players may want a shorter match on a phone.
 2. **Balance:** all stats are first guesses from the old mode. Playing a lot of Draft Duel is the only way to really tune them.
-3. **The field:** one open field for every arena. Arena-specific features (a pond in Misty Marsh, rocks in Red Rock Canyon) could add variety later.
+3. **Terrain balance:** each arena's ground (see Terrain) is a first guess. How much it should swing a match (cover at half damage, water at 55% speed) needs real play.
 
 Settled: the bot gets harder as you climb (yes); Classic battle, dens and the river are gone (Draft Duel is the game); new players start with 5 cards (see Draft Duel).

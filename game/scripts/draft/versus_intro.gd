@@ -3,7 +3,8 @@ extends Control
 ## The VS screen before a Draft Duel: the Rival Ranger on their banner at
 ## the top, you on yours at the bottom, and a big bouncy VS between. Shows
 ## the rival's line, their favorite habitat, and an ARENA BOSS ribbon for a
-## boss. Tap to go on (or it goes on by itself after a few seconds).
+## boss, with what the arena's terrain does (terrain.json tip) under its
+## name. Tap to go on (or it goes on by itself after a few seconds).
 ##
 ## Timings and sizes are in feel.json ("rivals").
 
@@ -14,6 +15,8 @@ signal leaving
 const C := "rivals"
 
 var rival: Dictionary = {}
+## The arena the match is played in (its id; the rival's own without one).
+var arena_id := ""
 var _rival_block: Control
 var _player_block: Control
 var _vs: Label
@@ -62,12 +65,19 @@ func _build_rival() -> Control:
 	var box := UIKit.vbox(6)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var arena := GameData.get_arena(int(rival.get("arena_index", 0)))
+	var arena := GameData.get_arena(int(GameData.arena_index_by_id.get(arena_id, rival.get("arena_index", 0))))
 	var friend: bool = rival.get("friend", false)
 	var where := "FRIEND MATCH" if friend else String(arena.name).to_upper()
 	if String(rival.get("mode", "")) == "turns":
 		where += "  ·  PICK IT"
 	box.add_child(_outlined(where, 22, Color.WHITE))
+	var tip := Terrain.tip(String(arena.get("id", "")))
+	if tip != "":
+		var ground := UIKit.paragraph(tip, Feel.count(C, "terrain_tip_size", 19), Color.WHITE)
+		ground.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ground.custom_minimum_size.x = Feel.num(C, "terrain_tip_width", 460.0)
+		ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(ground)
 	if rival.get("boss", false):
 		var ribbon_style := UIKit.raised(UIKit.GOLD, 12, 6)
 		ribbon_style.content_margin_left = 22

@@ -141,8 +141,8 @@ func _open_dev_shortcut() -> void:
 		# &slow=0.1, that fraction of full speed), for frame-by-frame shots.
 		# &herds=id*2,id|id,id*3 skips the picks: the first fight with those
 		# herds ("id*2": two squads of it) at once. &mode=turns plays Take
-		# Turns (or classic).
-		DraftScreen.dev_auto = {"seed": fight.to_int(), "mine": _query("mine"), "theirs": _query("theirs"), "sizes": _query("sizes") == "1", "track": _query("track"), "slow": _slow_of(_query("slow")), "herds": _query("herds")}
+		# Turns (or classic). &arena=<id> fights on that arena's ground.
+		DraftScreen.dev_auto = {"seed": fight.to_int(), "mine": _query("mine"), "theirs": _query("theirs"), "sizes": _query("sizes") == "1", "track": _query("track"), "slow": _slow_of(_query("slow")), "herds": _query("herds"), "arena": _query("arena")}
 		if _query("mode") != "":
 			DraftScreen.dev_auto["mode"] = _query("mode")
 		Transition.go.call_deferred("res://scenes/draft.tscn")

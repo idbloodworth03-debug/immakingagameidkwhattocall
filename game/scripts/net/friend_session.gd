@@ -23,6 +23,9 @@ var seed_value := -1
 ## The kind of Draft Duel: "classic" or "turns" (Pick It). The host's
 ## choice, sent with the start.
 var mode := "classic"
+## The arena the match is played in (its ground, Terrain): the host's, sent
+## with the start.
+var arena_id := ""
 ## Why it can't go on, in words for the screen ("" while all is well).
 var problem := ""
 ## What arrived after the start (the friend's first moves), for the match.
@@ -34,6 +37,7 @@ func _init(line: FriendLink, hosting: bool, about_me: Dictionary, play_mode := "
 	link = line
 	host = hosting
 	mode = "turns" if play_mode == "turns" else "classic"
+	arena_id = String(GameData.get_arena(Profile.arena_index()).get("id", ""))
 	# (Through JSON and back, as the friend will see it: both phones then set
 	# up the match from exactly the same numbers.)
 	mine = JSON.parse_string(JSON.stringify(about_me))
@@ -92,6 +96,7 @@ func make_match() -> DraftMatch:
 		"pools": [_deck(sides[0]), _deck(sides[1])],
 		"banned": [],
 		"mode": mode,
+		"arena": arena_id,
 	}
 	return DraftMatch.new(seed_value, setup)
 
@@ -108,11 +113,13 @@ func _hear(m: Dictionary) -> void:
 				var rng := RandomNumberGenerator.new()
 				rng.randomize()
 				seed_value = rng.randi_range(1, 2000000000)
-				link.send({"t": "start", "seed": seed_value, "mode": mode})
+				link.send({"t": "start", "seed": seed_value, "mode": mode, "arena": arena_id})
 		"start":
 			if not host:
 				seed_value = int(m.get("seed", -1))
 				mode = "turns" if String(m.get("mode", "classic")) == "turns" else "classic"
+				var arena := String(m.get("arena", ""))
+				arena_id = arena if GameData.arena_index_by_id.has(arena) else ""
 
 
 ## Card levels as whole numbers (they come over the line as JSON numbers).

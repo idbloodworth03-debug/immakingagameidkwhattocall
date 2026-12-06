@@ -25,6 +25,8 @@ const MIDDLE := HEIGHT / 2
 ## The grid square for pushing overlapping animals apart: bigger than any two
 ## animals' radii together.
 const SEPARATE_CELL := 2 * TILE
+## An attack from further than this (field units) is a shot.
+const SHOT_REACH := 1500
 
 
 ## Anything on the field that has health: animals and food bait.
@@ -178,6 +180,9 @@ var base_height := HEIGHT
 ## The armies' formations and battle phases (Draft Duel), or null: then
 ## every animal simply goes for the nearest enemy.
 var army: BattleArmy
+## The arena's ground (Terrain: slow and fast patches, cover, rocks), or
+## null for plain grass. Made for the field's size (DraftMatch).
+var terrain: Terrain = null
 var _next_uid := 1
 var _next_group := 1
 
@@ -560,6 +565,14 @@ func current_speed(f: Fighter) -> int:
 
 
 func move_toward_point(f: Fighter, goal: Vector2i, step_size: int) -> void:
+	# On the ground (Terrain): slow or fast underfoot, and round the rocks
+	# (to the edge of one its goal is in).
+	var ground := terrain != null and walks(f)
+	# (Kept clear of a rock by its nose, however it turns.)
+	var body := maxi(f.radius, f.half)
+	if ground:
+		step_size = step_size * terrain.walk_pct(f.x, f.y) / 100
+		goal = terrain.outside(goal, body)
 	var dx := goal.x - f.x
 	var dy := goal.y - f.y
 	var d := isqrt(dx * dx + dy * dy)
@@ -568,15 +581,27 @@ func move_toward_point(f: Fighter, goal: Vector2i, step_size: int) -> void:
 	var moved := mini(step_size, d)
 	f.wants = Vector2i(dx * 1000 / d, dy * 1000 / d)
 	var from := Vector2i(f.x, f.y)
-	if d <= step_size:
-		f.x = goal.x
-		f.y = goal.y
-	else:
-		f.x += dx * step_size / d
-		f.y += dy * step_size / d
+	var to := goal if d <= step_size else Vector2i(f.x + dx * step_size / d, f.y + dy * step_size / d)
+	if ground and not terrain.blocks.is_empty():
+		var round_rock := terrain.slide(f, from, to, body)
+		if round_rock != to:
+			to = round_rock
+			var sx := to.x - from.x
+			var sy := to.y - from.y
+			var sd := isqrt(sx * sx + sy * sy)
+			if sd > 0:
+				f.wants = Vector2i(sx * 1000 / sd, sy * 1000 / sd)
+	f.x = to.x
+	f.y = to.y
 	f.walked += Vector2i(f.x, f.y) - from
 	f.memory.run = int(f.memory.get("run", 0)) + moved
 	BattleAbilities.on_moved(self, f)
+
+
+## True if `f` walks on the ground (Terrain counts for it): not a flier
+## in the air, and not underground.
+static func walks(f: Fighter) -> bool:
+	return f.kind == "unit" and not f.is_flying() and not f.memory.get("burrowing", false)
 
 
 ## Burrowing animals travel underground, unseen, to just behind the enemy's
@@ -691,6 +716,11 @@ func _separate() -> void:
 			if best > 0:
 				f.x += bx * best / bd
 				f.y += by * best / bd
+	# And out of the rocks.
+	if terrain != null and not terrain.blocks.is_empty():
+		for i in walkers.size():
+			if not flying[i]:
+				terrain.push_out(walkers[i])
 	for f in walkers:
 		f.x = clampi(f.x, f.radius, width - f.radius)
 		f.y = clampi(f.y, f.radius, height - f.radius)
@@ -828,6 +858,14 @@ func attack(f: Fighter, t: Fighter, pct := 100) -> void:
 	# Its style's say in this blow (a huge first hit, a pack bite...).
 	amount = BattleStyles.attack_amount(self, f, t, amount)
 	amount = BattleAbilities.outgoing_damage(self, f, t, amount)
+	# A shot at an animal in cover (Terrain: tall grass, reeds, ferns) does
+	# less.
+	var covered := false
+	if terrain != null and f.attack_range > SHOT_REACH and walks(t):
+		var cover_pct := terrain.shot_pct(t.x, t.y)
+		if cover_pct < 100:
+			amount = amount * cover_pct / 100
+			covered = true
 	# Some luck in every hit, if the rules ask for it.
 	var variance := int(rules.get("damage_variance_pct", 0))
 	if variance > 0:
@@ -849,10 +887,12 @@ func attack(f: Fighter, t: Fighter, pct := 100) -> void:
 	targeting.struck(self, f, t)
 	var hit := {
 		"type": "hit", "from": f.uid, "from_kind": f.kind, "to": t.uid, "to_kind": t.kind,
-		"x": t.x, "y": t.y, "fx": f.x, "fy": f.y, "amount": amount, "ranged": f.attack_range > 1500,
+		"x": t.x, "y": t.y, "fx": f.x, "fy": f.y, "amount": amount, "ranged": f.attack_range > SHOT_REACH,
 	}
 	if t != aimed:
 		hit.guard = true
+	if covered:
+		hit.cover = true
 	if f.style_kind != "":
 		hit.style = f.style_kind
 	events.append(hit)
@@ -1123,6 +1163,7 @@ func clone() -> BattleSim:
 	copy.zones = zones.duplicate(true)
 	copy.corpses = corpses.duplicate(true)
 	copy.army = army.copy() if army != null else null
+	copy.terrain = terrain
 	copy.teams = []
 	for t in teams:
 		copy.teams.append(_copy_fields(t, Team.new()))

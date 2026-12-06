@@ -86,6 +86,8 @@ var fx: FxLayer
 
 var _world: Node2D
 var _arena: Node2D
+## The arena's terrain (water, grass, rocks), over its picture.
+var _terrain: TerrainView
 var _decor: Node2D
 ## Every animal's shadow, team ring and class badge, in one layer under them
 ## all (so a big herd's are drawn in a few batches, not a few per animal).
@@ -193,6 +195,9 @@ func _ready() -> void:
 	ground.set_shader_parameter("brightness", Feel.num("background", "arena_brightness", 1.02))
 	_arena.material = ground
 	_world.add_child(_arena)
+	_terrain = TerrainView.new(self)
+	_terrain.material = ground
+	_world.add_child(_terrain)
 	_decor = _Painter.new(_draw_decor)
 	_world.add_child(_decor)
 	_ground = _Painter.new(_draw_unit_ground)
@@ -295,6 +300,16 @@ func to_screen(x: float, y: float) -> Vector2:
 	return _origin() + view_point(Vector2(x, y)) * _scale()
 
 
+## The same for many points at once: the field (field units) to the screen
+## as one transform.
+func field_to_screen() -> Transform2D:
+	var s := _scale()
+	var o := _origin()
+	if home_team == 1:
+		return Transform2D(Vector2(-s, 0), Vector2(0, -s), o + _field_size() * s)
+	return Transform2D(Vector2(s, 0), Vector2(0, s), o)
+
+
 ## A point in the field as seen (view_point) on screen: the arena around
 ## the field, the camera, the animals' drawn places.
 func view_to_screen(x: float, y: float) -> Vector2:
@@ -324,6 +339,16 @@ func view_point(p: Vector2) -> Vector2:
 ## A direction in the fight, as seen (view_point).
 static func view_dir(d: Vector2) -> Vector2:
 	return -d if home_team == 1 else d
+
+
+## The look (terrain.json) of the arena's terrain at a point on the screen
+## (the viewport's, as a finger touches it), or "".
+func terrain_at(point: Vector2) -> String:
+	if sim == null or sim.terrain == null:
+		return ""
+	var p := screen_to_field(_world.get_global_transform_with_canvas().affine_inverse() * point)
+	var patch := sim.terrain.patch_at(roundi(p.x), roundi(p.y))
+	return patch.look if patch != null else ""
 
 
 func to_field(point: Vector2) -> Vector2i:
@@ -959,6 +984,7 @@ func _process(delta: float) -> void:
 	if _stage != null:
 		_stage.sync(_views, _time, dt)
 	_remove_finished()
+	_terrain.queue_redraw()
 	_decor.queue_redraw()
 	_ground.queue_redraw()
 	# Once the armies are at war the banners fade back, so the fighting
@@ -1777,6 +1803,12 @@ func _land(hit: Dictionary) -> void:
 			Color(String(GameData.feel.get("styles", {}).get("shield", "#7fc8ff"))), Feel.num("styles", "shield_seconds", 0.45))
 		shield.dir = -dir
 		Sound.play("tower_hit", -8.0, 0.1)
+	if bool(e.get("cover", false)) and target != null and (not fx.crowded or strong):
+		# Cover (the arena's tall grass, reeds, ferns) took the sting out of
+		# a shot: a leafy shield flashes up.
+		var leaf := fx.effect("shield", target.middle(), UnitSprites.top(target.id) * target.body.k * 0.6,
+			Color(String(GameData.feel.get("styles", {}).get("cover", "#9be06a"))), Feel.num("styles", "cover_seconds", 0.35))
+		leaf.dir = -dir
 	# In a busy spot a small hit keeps quiet (no impact, no new number), so
 	# who's fighting whom, the big hits and the knockouts stay clear.
 	var knockout: bool = (target != null and target.doomed) or hit.after.any(func(a): return String(a.get("type", "")) == "death")

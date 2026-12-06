@@ -10,11 +10,13 @@ extends Node
 ##
 ## From the repository root:
 ##   godot --headless --path game res://tests/class_report.tscn
-## FIGHTS (default 30), CARDS (default 4); OUT=file saves the report.
+## FIGHTS (default 30), CARDS (default 4); ARENA=<id> fights on that
+## arena's ground (terrain.json); OUT=file saves the report.
 
 func _ready() -> void:
 	var fights := int(OS.get_environment("FIGHTS")) if OS.get_environment("FIGHTS") != "" else 30
 	var cards := int(OS.get_environment("CARDS")) if OS.get_environment("CARDS") != "" else 4
+	var arena := OS.get_environment("ARENA")
 	var by_class := {}
 	for id in GameData.card_order:
 		if not GameData.is_tool(id):
@@ -61,7 +63,7 @@ func _ready() -> void:
 								found = true
 						if not found:
 							armies[side].append({"id": id, "stars": 1, "squads": 1})
-				var m := DraftMatch.new(rng.randi(), {"levels": [levels, levels]})
+				var m := DraftMatch.new(rng.randi(), {"levels": [levels, levels], "arena": arena})
 				var swap := n % 2 == 1
 				m.herds = [armies[1], armies[0]] if swap else armies
 				m.picks_left = [0, 0]
@@ -79,7 +81,8 @@ func _ready() -> void:
 				won += 1.0 if w == a_side else (0.5 if w < 0 else 0.0)
 			rate["%s/%s" % [a, b]] = won / fights
 			rate["%s/%s" % [b, a]] = 1.0 - won / fights
-	var lines := ["Class report: %d fights a pair, %d cards an army, %.1f s a fight on average" % [fights, cards, seconds / maxf(1, count)]]
+	var lines := ["Class report%s: %d fights a pair, %d cards an army, %.1f s a fight on average" % [
+		" on " + arena if arena != "" else "", fights, cards, seconds / maxf(1, count)]]
 	var head := "%-16s" % "wins vs"
 	for b in classes:
 		head += "%-10s" % String(b).substr(0, 9)

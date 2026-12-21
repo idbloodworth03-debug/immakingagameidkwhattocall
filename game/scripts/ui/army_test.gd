@@ -167,7 +167,9 @@ func _process(delta: float) -> void:
 	var code := (Time.get_ticks_usec() - _frame_start) / 1000.0
 	_code.append(code)
 	_script_ms += code
-	_stats.text = "%s%d fps   %d animals   fight %d   code %.1f ms" % ["3D  " if field.use_models else "", Engine.get_frames_per_second(), on_field, _fight, code]
+	# (3D at under 100%: the phone couldn't keep up at full size, frame_governor.gd.)
+	var quality := (" at %d%%" % roundi(FrameGovernor.scale() * 100.0)) if FrameGovernor.level > 0 else ""
+	_stats.text = "%s%d fps   %d animals   fight %d   code %.1f ms" % [("3D%s  " % quality) if field.use_models else "", Engine.get_frames_per_second(), on_field, _fight, code]
 	if duel.phase != "fight":
 		_finish()
 

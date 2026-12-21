@@ -102,12 +102,23 @@ var _time := 0.0
 var _focus := {}
 var _freeze := 0.0
 var _freeze_ready := 0.0
+## A big blow's camera punch: a small push-in that eases back out (feel.json
+## combat punch_*), 0 to 1 of punch_zoom.
+var _punch := 0.0
+## The arcs strikes leave in the air (SwingTrails).
+var _trails: SwingTrails
+var _trails_under: _Painter
+## For the feel report: how many blows paused the two animals in them.
+var hit_pauses := 0
 ## Shakes (shake()): every which way (_trauma), and along a heavy blow
 ## (_blow, along _blow_dir on the screen, _blow_age seconds ago).
 var _trauma := 0.0
 var _blow := 0.0
 var _blow_dir := Vector2.ZERO
 var _blow_age := 0.0
+## The shake's own clock, and where in its wobble each shake starts.
+var _shake_clock := 0.0
+var _shake_phase := Vector2.ZERO
 ## Hits on their way: {"at": when they land, "e": the fight's event,
 ## "target", "attacker": views, "after": events that land with them}.
 var _impacts: Array = []
@@ -202,12 +213,18 @@ func _ready() -> void:
 	_world.add_child(_decor)
 	_ground = _Painter.new(_draw_unit_ground)
 	_world.add_child(_ground)
+	# The arcs strikes leave in the air (SwingTrails): those of limbs on the
+	# far side of their own animal go under the animals, the rest over them.
+	_trails = SwingTrails.new(self)
+	_trails_under = _Painter.new(func(canvas: CanvasItem) -> void: _trails.paint(canvas, false))
+	_world.add_child(_trails_under)
 	if use_models:
 		_stage = ModelStage.make(self)
 		_world.add_child(_stage)
 	_units = Node2D.new()
 	_units.y_sort_enabled = true
 	_world.add_child(_units)
+	_world.add_child(_trails)
 	_banners = _Painter.new(_draw_banners)
 	_world.add_child(_banners)
 	fx = FxLayer.new(self)
@@ -788,6 +805,8 @@ func hit_stop(seconds: float) -> void:
 func shake(amount: float, along := Vector2.ZERO) -> void:
 	if amount <= 0.0:
 		return
+	if _trauma <= 0.0 and _blow <= 0.0:
+		_shake_phase = Vector2(randf(), randf()) * TAU
 	if along.length() > 0.001:
 		_blow = clampf(_blow + amount, 0.0, 1.0)
 		_blow_dir = along.normalized()
@@ -805,13 +824,21 @@ func _shake_offset(delta: float) -> Vector2:
 	var least := Feel.num(c, "shake_min_pixels", 1.0)
 	var offset := Vector2.ZERO
 	_trauma = maxf(0.0, _trauma - fade)
+	_shake_clock += delta
+	# A smooth wobble, not a new random spot every frame: two waves of
+	# unlike rates on each axis (round shake_hz), so it never settles into
+	# a beat, traces the same path at any frame rate, and each shake
+	# starts somewhere else in it (_shake_phase).
+	var turn := TAU * Feel.num(c, "shake_hz", 16.0)
 	var wild := px * _trauma
 	if wild >= least:
-		offset += Vector2(randf_range(-wild, wild), randf_range(-wild, wild))
+		var a := turn * _shake_clock
+		offset += wild * Vector2(0.6 * sin(a + _shake_phase.x) + 0.4 * sin(a * 1.73 + _shake_phase.y),
+			0.6 * sin(a * 1.31 + _shake_phase.y) + 0.4 * sin(a * 0.71 + _shake_phase.x))
 	if _blow > 0.0:
 		_blow_age += delta
-		var along := maxf(least, px * _blow) * cos(TAU * Feel.num(c, "shake_hz", 16.0) * _blow_age)
-		var across := maxf(least, px * _blow) * Feel.num(c, "shake_across", 0.25) * randf_range(-1.0, 1.0)
+		var along := maxf(least, px * _blow) * cos(turn * _blow_age)
+		var across := maxf(least, px * _blow) * Feel.num(c, "shake_across", 0.25) * sin(turn * 1.37 * _blow_age + _shake_phase.x)
 		offset += _blow_dir * along + _blow_dir.orthogonal() * across
 		_blow = maxf(0.0, _blow - fade)
 	return offset
@@ -952,6 +979,11 @@ func _process(delta: float) -> void:
 		zoom = lerpf(1.0, float(_focus.get("zoom", 1.3)), focus)
 		# Bring the animal toward the middle as we zoom in on it.
 		pan = target.lerp(size / 2.0, focus) - target * zoom
+	# A big blow's punch: a small push-in about the screen's middle, easing out.
+	_punch = maxf(0.0, _punch - delta / maxf(0.05, Feel.num("combat", "punch_seconds", 0.22)))
+	var punch := Ease.in_cubic(_punch) * Feel.num("combat", "punch_zoom", 0.0)
+	zoom *= 1.0 + punch
+	pan = pan * (1.0 + punch) - size / 2.0 * punch
 	_world.scale = Vector2(zoom, zoom)
 	_world.position = pan + shake_offset
 	_follow_field(delta)
@@ -983,6 +1015,8 @@ func _process(delta: float) -> void:
 		picked_group = -1  # the whole squad is down
 	if _stage != null:
 		_stage.sync(_views, _time, dt)
+		_trails.sample(_stage, _views, _time, dt)
+		_trails_under.queue_redraw()
 	_remove_finished()
 	_terrain.queue_redraw()
 	_decor.queue_redraw()
@@ -1460,6 +1494,8 @@ func _show_style(e: Dictionary) -> void:
 			_blast("stink", toward, int(e.reach) * s * 0.45, false)
 			cone.dir = (toward - at).normalized()
 			cone.spread = float(e.cone)
+			if fx.crowded:
+				cone.puffs = Feel.count("shots", "cone_puffs_crowded", 8)
 			for i in 5:
 				var u := (i + 1) / 6.0
 				fx.particle("puff", at.lerp(toward, u), (toward - at).normalized() * 60.0, 0.6, 9.0, Color(String(looks.get("stink", "#c8d84a")), 0.7), -20.0, 2.0)
@@ -1623,6 +1659,9 @@ func _show_style(e: Dictionary) -> void:
 			var inner := fx.effect("cone", at, int(e.reach) * s * 0.7, flame, breath * 0.8)
 			inner.dir = cone.dir
 			inner.spread = float(e.cone) * 0.6
+			if fx.crowded:
+				cone.puffs = Feel.count("shots", "cone_puffs_crowded", 8)
+				inner.puffs = cone.puffs
 			_blast("fire", toward, int(e.reach) * s * 0.4, true)
 			for i in 8:
 				var u := (i + 1) / 9.0
@@ -1826,6 +1865,7 @@ func _land(hit: Dictionary) -> void:
 	fx.number(number_spot(target, at), amount, kind, strong, target.key if target != null else null, quiet or not strong, number_room(attacker))
 	var sounds: Dictionary = GameData.feel.get("impacts", {}).get("sounds", {})
 	Sound.play(String(sounds.get(look, "hit")), Feel.num("impacts", "sound_db", -7.0), Feel.num("impacts", "sound_pitch_spread", 0.2))
+	_beat(target, attacker, dir, strong, big, knockout, bool(e.get("ranged", false)))
 	var along := Vector2(dir.x, dir.y * 0.6)
 	if big:
 		shake(Feel.num(c, "shake_big_hit", 0.18), along)
@@ -1838,6 +1878,33 @@ func _land(hit: Dictionary) -> void:
 		_show(after)
 	if log_impacts:
 		impact_log.append({"time": _time, "team": attacker.team if attacker != null else -1, "id": attacker.id if attacker != null else "", "read": bool(hit.get("read", false)), "late": _time - float(hit.sim_at), "volley": int(e.get("volley", -1)), "look": look})
+
+
+## A strong blow's beat (feel.json combat hit_pause_*): the two animals in
+## it hold still on the contact frame for a few frames of screen time (a
+## strong hit, a big one, a knockout), the one hit shuddering, and a big one
+## punches the camera in a touch. Only those two stop: the fight and
+## everyone else run on (the whole field stopping for a blow read as a
+## stutter). A shooter doesn't wait for its shot to land; in a crowded
+## fight only big hits and knockouts get the beat.
+func _beat(target: UnitView, attacker: UnitView, dir: Vector2, strong: bool, big: bool, knockout: bool, ranged: bool) -> void:
+	var c := "combat"
+	var frames: Array = GameData.feel.get(c, {}).get("hit_pause_frames", [])
+	if frames.size() < 3 or target == null:
+		return
+	big = big or knockout
+	if not (strong or big) or (fx.crowded and not big):
+		return
+	var seconds := FxLayer.frames(float(frames[2] if big else frames[1]))
+	if seconds <= 0.0:
+		return
+	var held := target.hit_pause(seconds, Feel.num(c, "hit_pause_shudder_pixels", 2.5) * (1.4 if big else 1.0), dir)
+	if held and attacker != null and not ranged:
+		attacker.hit_pause(seconds)
+	if held:
+		hit_pauses += 1
+		if big:
+			_punch = 1.0
 
 
 ## Which impact look an attack style gets (feel.json "impacts" by_style:

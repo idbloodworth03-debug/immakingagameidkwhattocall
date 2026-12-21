@@ -53,6 +53,14 @@ static func cos_down() -> float:
 	angle()
 	return COS
 
+
+## How much taller on the screen a body gets for each bit it tips away
+## from the camera (the sine of its tip): the tangent of the camera's look
+## down.
+static func back_gain() -> float:
+	angle()
+	return SIN / maxf(COS, 0.001)
+
 static var _scenes := {}
 static var _index := {}
 
@@ -104,6 +112,12 @@ class Model:
 	var meshes: Array = []
 	## Its skeleton (for measuring its real outline as posed).
 	var skeleton: Skeleton3D
+	## The ends of its limbs (limb_ends): what a strike's trails follow.
+	var tips := PackedInt32Array()
+	## Its loose parts' springs (add_springs), and where it stood last frame
+	## (a jump to a new spot starts them afresh).
+	var springs: SpringBoneSimulator3D
+	var stood := Vector3.INF
 
 
 static func make(on: BattleField) -> ModelStage:
@@ -172,7 +186,9 @@ func sync(views: Dictionary, now: float, dt := 0.0) -> void:
 	if viewport == null or field.size.x <= 0.0:
 		return
 	var stretch := get_viewport().get_final_transform().get_scale().x if get_viewport() != null else 1.0
-	render_scale = clampf(stretch, 1.0, float(_settings.get("render_scale_max", 2.0)))
+	# (Fewer pixels when the phone can't keep up: frame_governor.gd.)
+	FrameGovernor.tick()
+	render_scale = clampf(stretch, 1.0, float(_settings.get("render_scale_max", 2.0))) * FrameGovernor.scale()
 	var pixels := Vector2i((field.size * render_scale).round())
 	if viewport.size != pixels:
 		viewport.size = pixels
@@ -539,6 +555,9 @@ static func new_model(id: String, outline_width: float, manual := false, from: P
 	var skeletons := m.body.find_children("*", "Skeleton3D", true, false)
 	if not skeletons.is_empty():
 		m.skeleton = skeletons[0]
+		m.tips = limb_ends(m.skeleton)
+		if manual:
+			add_springs(m)
 	var players := m.body.find_children("*", "AnimationPlayer", true, false)
 	if not players.is_empty():
 		m.player = players[0]
@@ -547,6 +566,104 @@ static func new_model(id: String, outline_width: float, manual := false, from: P
 		for anim in m.player.get_animation_list():
 			m.lengths[String(anim)] = m.player.get_animation(anim).length
 	return m
+
+
+## Gives a model's loose parts springs (feel.json "springs"): its tail, its
+## ears, a trunk follow the body a beat behind and settle after it stops,
+## turns or takes a blow, on top of whatever its animation does with them
+## (the animated pose is where each spring comes to rest). A part is a run
+## of bones whose names start with the part's name (tail1, tail2, tail3;
+## ear.L alone). Only in a fight (the viewer and the cards keep the plain
+## animation), and not for the animals in `skip` (a snake's "tail" is half
+## its body).
+static func add_springs(m: Model) -> void:
+	var cfg: Dictionary = GameData.feel.get("springs", {})
+	if m.skeleton == null or not bool(cfg.get("enabled", false)) or (cfg.get("skip", []) as Array).has(m.id):
+		return
+	var parts: Dictionary = cfg.get("parts", {})
+	var chains: Array = []
+	for bone in m.skeleton.get_bone_count():
+		var bone_name := m.skeleton.get_bone_name(bone).to_lower()
+		for part: String in parts:
+			if not bone_name.begins_with(part):
+				continue
+			var parent := m.skeleton.get_bone_parent(bone)
+			if parent >= 0 and m.skeleton.get_bone_name(parent).to_lower().begins_with(part):
+				continue  # (further along a run that started at its parent)
+			var end := bone
+			var more := true
+			while more:
+				more = false
+				for child in m.skeleton.get_bone_children(end):
+					if m.skeleton.get_bone_name(child).to_lower().begins_with(part):
+						end = child
+						more = true
+						break
+			chains.append([bone, end, parts[part]])
+	if chains.is_empty():
+		return
+	var sim := SpringBoneSimulator3D.new()
+	sim.name = "springs"
+	m.skeleton.add_child(sim)
+	sim.setting_count = chains.size()
+	for i in chains.size():
+		var part: Dictionary = chains[i][2]
+		sim.set_root_bone(i, int(chains[i][0]))
+		sim.set_end_bone(i, int(chains[i][1]))
+		# (The last bone swings too: it needs a tip past it to swing about.)
+		sim.set_extend_end_bone(i, true)
+		sim.set_end_bone_length(i, float(part.get("tip_tiles", 0.15)))
+		sim.set_stiffness(i, float(part.get("stiffness", 2.0)))
+		sim.set_drag(i, float(part.get("drag", 0.4)))
+		sim.set_gravity(i, float(part.get("gravity", 0.0)))
+	m.springs = sim
+
+
+## The ends of a skeleton's limbs: the bones with nothing after them (its
+## jaw, paws, tail tip, wing tips), less the ones that only ride along on
+## another (feel.json trails skip_bones: ears, hair, all fingers but one).
+static func limb_ends(skeleton: Skeleton3D) -> PackedInt32Array:
+	var ends := PackedInt32Array()
+	if skeleton == null:
+		return ends
+	var skip: Array = GameData.feel.get("trails", {}).get("skip_bones", [])
+	for bone in skeleton.get_bone_count():
+		if not skeleton.get_bone_children(bone).is_empty():
+			continue
+		var bone_name := skeleton.get_bone_name(bone).to_lower()
+		if skip.any(func(word): return bone_name.begins_with(String(word))):
+			continue
+		ends.append(bone)
+	return ends
+
+
+## The limb ends of the model under `key` (none if it has no model).
+func tips(key: Variant) -> PackedInt32Array:
+	var m: Model = _models.get(key)
+	return m.tips if m != null else PackedInt32Array()
+
+
+## Where bone `bone` of the model under `key` is on the screen right now,
+## as posed this frame, in the field's own pixels (the camera looks
+## straight along its axis, so it's the bone's place across and up from
+## the middle of the view).
+func bone_point(key: Variant, bone: int) -> Vector2:
+	var at := bone_place(key, bone)
+	return Vector2(at.x, at.y)
+
+
+## The same, with how much nearer the camera than the animal's feet the
+## bone is as z (tiles; under 0: further away, behind its own body as the
+## camera sees it).
+func bone_place(key: Variant, bone: int) -> Vector3:
+	var m: Model = _models.get(key)
+	if m == null or m.skeleton == null or camera == null or camera.size <= 0.0:
+		return Vector3.ZERO
+	var world := m.skeleton.global_transform * m.skeleton.get_bone_global_pose(bone).origin
+	var at := world - camera.position
+	var ppu := field.size.y / camera.size
+	var on_screen := field.size / 2.0 + Vector2(at.dot(camera.basis.x), -at.dot(camera.basis.y)) * ppu
+	return Vector3(on_screen.x, on_screen.y, (world - m.pivot.global_position).dot(camera.basis.z))
 
 
 ## Points an orthographic camera down at the camera's tilt (angle()) so that
@@ -589,10 +706,30 @@ func _pose(m: Model, v: UnitView, now: float, dt: float, ppu: float, right: Vect
 	# in depth, never cuts through one it passes over).
 	at += Vector3.UP * v.m_altitude
 	m.pivot.position = at
+	if m.springs != null:
+		# (Not while the phone is struggling, frame_governor.gd, nor in a
+		# crowded fight, where nobody could tell: feel.json "crowd".)
+		var sprung := not FrameGovernor.lean() and not (field != null and field.fx != null and field.fx.crowded)
+		if m.springs.active != sprung:
+			m.springs.active = sprung
+			m.springs.reset()
+		# Set down somewhere new (placed, hopped across the field, another
+		# animal's model now): its springs start from rest there, never
+		# whipping across the field after it.
+		if m.stood.is_finite() and m.stood.distance_to(at) > Feel.num("springs", "reset_tiles", 0.6):
+			m.springs.reset()
+		m.stood = at
 	# Squash, stretch and lean, as the sprite has them on screen.
 	var camera_frame := Basis(right, up, -forward)
 	var squash := camera_frame * Basis.from_scale(Vector3(v.m_scale.x, v.m_scale.y, v.m_scale.x)) * camera_frame.inverse()
 	m.pivot.basis = Basis(forward, deg_to_rad(v.m_rot)) * squash
+	# Tipped off upright in depth, about its feet (a blow's recoil, a lean
+	# into its run, a flier's roll into a turn): toward the screen's right
+	# (x) and toward the camera (y).
+	var tip := v.m_tilt.length()
+	if tip > 0.05:
+		var toward := Vector3(v.m_tilt.x, 0.0, v.m_tilt.y) / tip
+		m.pivot.basis = Basis(Vector3.UP.cross(toward), deg_to_rad(tip)) * m.pivot.basis
 	# Which way it faces (on the stretched ground).
 	face_toward(m, v.m_facing)
 	# Its animation, at the view's point in it. A change of animation

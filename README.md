@@ -239,7 +239,7 @@ files in `game/data/`:
 - **Habitats** (flavor: names, icons, colors): `habitats.json`
 - **Rival Rangers** (names, lines, portraits, favorite habitats and ways of playing, emotes, bosses, the boss reward, easing after losses): `rivals.json`
 - **Screen style** (colors, text sizes, spacing, corners, panels, buttons, pills and cards): `ui_style.json`. The wood, brass and sign pieces themselves are drawn by `python3 tools/make_ui_art.py`
-- **Look and feel** (VS screen and emote timings, animal shader, how animals move on screen, squash and stretch, hit timing, hit-stop, screen shake, damage numbers, health bars, particle counts, button bounce, ambient motion, the camera's zoom, and how big fights keep effects in check): `feel.json`. Set `characters.shader_enabled` to false for a lighter version on slow phones.
+- **Look and feel** (VS screen and emote timings, animal shader, how animals move on screen, squash and stretch, hit timing, hit-stop, screen shake, how far a hit animal rocks and how long a strong blow holds, swing trails, springy tails and ears, shots' tails, the frame-rate safeguard, damage numbers, health bars, particle counts, button bounce, ambient motion, the camera's zoom, and how big fights keep effects in check): `feel.json`. Set `characters.shader_enabled` to false for a lighter version on slow phones.
 - **Cage odds:** `cages.json`
 - **Trophy and leveling numbers:** `progression.json`
 - **Emotes, quick chats, banners and icons:** their own files

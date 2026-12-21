@@ -69,19 +69,65 @@ static func _ball(canvas: CanvasItem, look: Dictionary, colors: Array, from: Vec
 	var p := _arc_point(look, from, to, t)
 	var ahead := _arc_point(look, from, to, minf(1.0, t + 0.05))
 	var dir := (ahead - p).normalized() if ahead.distance_to(p) > 0.01 else (to - from).normalized()
-	trail.append(p)
-	while trail.size() > int(look.get("trail", 6)):
-		trail.pop_front()
+	# Its tail: a soft streak along where it's been over its last `trail`
+	# frames (of screen time at 60 a second: the same at any frame rate),
+	# wide at the ball and thinning away (feel.json "shots").
+	tail_step(look, trail, p, now)
+	var c := "shots"
 	var trail_color := Color(String(look.get("trail_color", "#ffffff")))
-	for i in trail.size():
-		var k := float(i + 1) / float(trail.size())
-		canvas.draw_circle(trail[i], r * 0.85 * k, Color(trail_color, 0.35 * k))
+	var path := PackedVector2Array()
+	for entry in trail:
+		path.append(entry[0])
+	if path[-1].distance_squared_to(p) > 0.01:
+		path.append(p)
+	Ribbon.draw(canvas, path, r * Feel.num(c, "tail_width", 1.7), Color(trail_color, Feel.num(c, "tail_alpha", 0.7)), Color(trail_color, 0.0),
+		Feel.num(c, "tail_core", 0.45), Feel.num(c, "tail_taper", 0.8))
 	var glow := float(look.get("glow", 0.4))
 	if glow > 0.0:
 		canvas.draw_circle(p, r * 2.1, Color(colors[0].lightened(0.4), 0.22 * glow))
 	# Its shadow on the ground, under the arc.
 	var ground := from.lerp(to, t)
 	canvas.draw_circle(ground + Vector2(0, 4), r * 0.7, Color(0, 0, 0, 0.18))
+	# A fast one is drawn stretched along its flight (and a little thinner
+	# across), like a smear frame: its shading stays the way up it was.
+	var stretch := smear(trail, p, now, r)
+	if stretch > 1.001:
+		var turn := Transform2D(dir.angle(), Vector2.ZERO)
+		var shape := turn * Transform2D(0.0, Vector2(stretch, pow(stretch, -Feel.num(c, "smear_squeeze", 0.5))), 0.0, Vector2.ZERO) * turn.affine_inverse()
+		shape.origin = p - shape.basis_xform(p)
+		canvas.draw_set_transform_matrix(shape)
+	_ball_body(canvas, look, colors, p, dir, r, now)
+	if stretch > 1.001:
+		canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Notes where a ball is now (`p`, at `now`) in its tail ([point, time],
+## newest last) and lets go of what is older than its `trail` frames.
+static func tail_step(look: Dictionary, trail: Array, p: Vector2, now: float) -> void:
+	if trail.is_empty() or now > float(trail[-1][1]):
+		trail.append([p, now])
+	var keep := FxLayer.frames(float(look.get("trail", 6)))
+	while trail.size() > 2 and now - float(trail[1][1]) > keep:
+		trail.pop_front()
+
+
+## How long a ball is drawn along its flight (1: round), from how many of
+## its own radii it covers in a frame of screen time (feel.json "shots"
+## smear_*). `trail`: where it's been ([point, time], newest last).
+static func smear(trail: Array, p: Vector2, now: float, r: float) -> float:
+	if trail.size() < 2 or r <= 0.0:
+		return 1.0
+	var last: Array = trail[-1]
+	if now <= float(last[1]):
+		last = trail[-2]
+	var gap := now - float(last[1])
+	if gap <= 0.0:
+		return 1.0
+	var per_frame := p.distance_to(last[0]) / gap * FxLayer.frames(1.0)
+	return 1.0 + minf(Feel.num("shots", "smear_max", 0.45), per_frame / r * Feel.num("shots", "smear_per_radius", 0.22))
+
+
+static func _ball_body(canvas: CanvasItem, look: Dictionary, colors: Array, p: Vector2, dir: Vector2, r: float, now: float) -> void:
 	if bool(look.get("flame", false)):
 		# Foxfire: a flickering ball of blue flame with licks trailing behind.
 		for i in 4:

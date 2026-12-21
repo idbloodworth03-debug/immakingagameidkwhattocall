@@ -242,6 +242,27 @@ var m_altitude := 0.0
 ## (field units; for the feel report's overlap check).
 var m_lunge := Vector2.ZERO
 var _lunge_cap := INF
+## A 3D model's tilt off upright, in degrees: x toward the screen's right, y
+## toward the camera (down the screen). `rock` is its recoil from a blow (a
+## spring: rocked over along the blow, swinging back past upright and
+## settling; feel.json combat model_rock_*), `_lean3` its lean into speeding
+## up and back as it brakes (movement lean_*); m_tilt is what the model shows.
+var rock := Vector2.ZERO
+var rock_v := Vector2.ZERO
+var m_tilt := Vector2.ZERO
+var _lean3 := Vector2.ZERO
+var _lean_v := Vector2.ZERO
+var _lean_ready := false
+## A strong blow's beat (hit_pause): until _pause_until (field time) its own
+## motion holds still, the one hit shuddering _shudder pixels; `_lag` is how
+## far its motion is behind the fight's clock for it (seconds), made up
+## again right after.
+var _pause_until := -100.0
+var _pause_len := 0.0
+var _pause_ready := -100.0
+var _shudder := 0.0
+var _shudder_dir := Vector2.RIGHT
+var _lag := 0.0
 var _frames_of := {}
 
 
@@ -743,6 +764,38 @@ func _hurt_model(from_dir: Vector2, strong: bool, big: bool) -> void:
 	trail_hold = Feel.num(c, "health_bar_trail_delay", 0.4)
 	_hurt_at = now
 	_hurt_power = (1.5 if strong else 1.0) * k
+	# Rocked over along the blow, in depth (a real tilt of the model about
+	# its feet, never a flat lean on the screen): further for a strong or a
+	# big hit, less for a heavy animal, and less while its own swing plays.
+	if not (look != null and look.kind == "fearless"):
+		var by_class: Dictionary = GameData.feel.get(c, {}).get("model_rock_by_class", {})
+		var degrees := Feel.num(c, "model_rock_degrees", 8.0) * float(by_class.get(_style, 1.0))
+		degrees *= Feel.num(c, "model_rock_big", 2.0) if big else Feel.num(c, "model_rock_strong", 1.5) if strong else 1.0
+		if k < Feel.num(c, "model_hurt_share", 0.35):
+			degrees *= Feel.num(c, "model_rock_in_strike", 0.4)
+		var along := from_dir.normalized() if from_dir.length() > 0.001 else Vector2.UP
+		rock_v += along * degrees / _spring_peak_per_speed(Feel.num(c, "model_rock_stiffness", 170.0), Feel.num(c, "model_rock_damping", 11.0))
+
+
+## A strong blow's beat: this animal's own motion holds still for `seconds`
+## (of the field's clock) from now, and makes the time up right after; the
+## one hit shudders `shudder_px` pixels along `dir` while it holds. Not
+## again within combat hit_pause_cooldown of the last one's end.
+func hit_pause(seconds: float, shudder_px := 0.0, dir := Vector2.RIGHT) -> bool:
+	var now := field.now()
+	if seconds <= 0.0 or now < _pause_ready or defeat >= 0.0:
+		return false
+	_pause_until = now + seconds
+	_pause_len = seconds
+	_pause_ready = _pause_until + Feel.num("combat", "hit_pause_cooldown", 0.35)
+	_shudder = shudder_px
+	_shudder_dir = Vector2(dir.x, dir.y * 0.6).normalized() if dir.length() > 0.001 else Vector2.RIGHT
+	return true
+
+
+## True while a strong blow's beat holds it still.
+func paused(now: float) -> bool:
+	return now < _pause_until
 
 
 ## How far a spring (x'' = -stiff x - damp x') from rest goes at its
@@ -937,6 +990,14 @@ class Tune:
 	var windup_squash := 0.0
 	var model_squash_share := 1.0
 	var model_stretch_max := 0.05
+	var rock_stiffness := 170.0
+	var rock_damping := 11.0
+	var rock_max := 20.0
+	var pause_catch_up := 0.5
+	var shudder_hz := 30.0
+	var lean3_degrees := 0.0
+	var lean3_max := 0.0
+	var lean3_rate := 8.0
 
 
 static func _tuning() -> Tune:
@@ -1047,14 +1108,40 @@ static func refresh_tuning() -> void:
 		t.windup_squash = Feel.num("combat", "windup_squash", 0.12)
 		t.model_squash_share = Feel.num("acting", "model_squash_share", 0.35)
 		t.model_stretch_max = Feel.num("acting", "model_stretch_max", 0.05)
+		t.rock_stiffness = Feel.num("combat", "model_rock_stiffness", 170.0)
+		t.rock_damping = Feel.num("combat", "model_rock_damping", 11.0)
+		t.rock_max = Feel.num("combat", "model_rock_max_degrees", 20.0)
+		t.pause_catch_up = Feel.num("combat", "hit_pause_catch_up", 0.5)
+		t.shudder_hz = Feel.num("combat", "hit_pause_shudder_hz", 30.0)
+		t.lean3_degrees = Feel.num(m, "lean_degrees_per_tile", 0.0)
+		t.lean3_max = Feel.num(m, "lean_max_degrees", 0.0)
+		t.lean3_rate = Feel.num(m, "lean_rate", 8.0)
 
 
 
 ## Moves the springs and timers along and lays out the body for this frame.
 func animate(dt: float, now: float) -> void:
 	var t := _tuning()
+	# A strong blow's beat: this animal's own motion holds still on the
+	# contact frame (the one hit shudders), then runs a little fast until
+	# it has caught up with the fight's clock. Everything below runs on its
+	# own clock, `now` less what it's behind.
+	var shudder := Vector2.ZERO
+	if now < _pause_until:
+		_lag += dt
+		dt = 0.0
+		if _shudder > 0.0 and _pause_len > 0.0:
+			var left := (_pause_until - now) / _pause_len
+			shudder = _shudder_dir * sin((1.0 - left) * _pause_len * TAU * float(t.shudder_hz)) * _shudder * (0.4 + 0.6 * left)
+	elif _lag > 0.0:
+		var gain := minf(_lag, dt * float(t.pause_catch_up))
+		_lag -= gain
+		dt += gain
+	now -= _lag
 	var stiff := float(t.spring_stiffness)
 	var damp := float(t.spring_damping)
+	var rock_stiff := float(t.rock_stiffness)
+	var rock_damp := float(t.rock_damping)
 	# Springs: squash, knockback and flinch settle back with a wobble. They
 	# move in small steps (at most 1/60 s each) however long the frame was:
 	# in one big step (a slow frame, a hitch while pictures load) a stiff
@@ -1069,8 +1156,13 @@ func animate(dt: float, now: float) -> void:
 		knock += knock_v * step_dt
 		_flinch_v += (-stiff * _flinch - damp * _flinch_v) * step_dt
 		_flinch += _flinch_v * step_dt
+		rock_v += (-rock_stiff * rock - rock_damp * rock_v) * step_dt
+		rock += rock_v * step_dt
+	rock = rock.limit_length(float(t.rock_max))
 	# (And a frame longer than half a second just settles them.)
 	if dt > 0.5:
+		rock = Vector2.ZERO
+		rock_v = Vector2.ZERO
 		squash = 0.0
 		squash_v = 0.0
 		knock = Vector2.ZERO
@@ -1336,7 +1428,7 @@ func animate(dt: float, now: float) -> void:
 		var pinch := Ease.arc(1.0 - _turn_pinch) * float(t.turn_squash)
 		sx -= pinch
 		sy += pinch * 0.4
-	offset += knock
+	offset += knock + shudder
 	# Popping in: drop in and bounce up to full size.
 	if pop < 1.0:
 		var p := Ease.out_elastic(pop)
@@ -1388,6 +1480,22 @@ func animate(dt: float, now: float) -> void:
 		_bank = lerpf(_bank, bank, 1.0 - exp(-dt * 6.0))
 	_last_facing = facing
 	rot += _bank
+	# A 3D model leans in depth, not in the screen's plane: into speeding up
+	# and back as it brakes (never under its own swing, which holds its
+	# ground), a flier rolling into its turns; and rocked over by a blow.
+	if modeled and dt > 0.0:
+		var want := Vector2.ZERO
+		if _lean_ready and hop_t >= 1.0 and defeat < 0.0 and not _holding and pop >= 1.0:
+			want = ((shown_v - _lean_v) / dt / 1000.0 * float(t.lean3_degrees)).limit_length(float(t.lean3_max))
+		_lean_v = shown_v
+		_lean_ready = true
+		_lean3 = _lean3.lerp(want, 1.0 - exp(-dt * float(t.lean3_rate)))
+	var tilt := Vector2.ZERO
+	if modeled and defeat < 0.0:
+		tilt = rock + _lean3
+		if air:
+			var heading := deg_to_rad(facing)
+			tilt += Vector2(cos(heading), sin(heading)) * _bank
 	if stunned and defeat < 0.0:
 		rot += sin(now * 9.0 + idle_phase) * float(t.stun_wobble_degrees)
 	if defeat >= 0.0:
@@ -1425,7 +1533,10 @@ func animate(dt: float, now: float) -> void:
 		# more than model_stretch_max taller than itself: the camera keeps
 		# its tallest pose under bodies.json limits with only a little to
 		# spare (a hit's rebound, a hop, a star's pop).
-		sy = minf(sy, 1.0 + float(t.model_stretch_max))
+		# (Tipped away from the camera it would stand taller on the screen:
+		# it gives that much in height, as a body rocked back by a blow does.)
+		var back := deg_to_rad(maxf(0.0, -tilt.y))
+		sy = minf(sy, (1.0 + float(t.model_stretch_max)) / (cos(back) + sin(back) * ModelStage.back_gain()))
 	# Its attack style's pose (in its shell, sitting for a snack, charging).
 	var style_pose := look.pose(f, now, dt)
 	sx *= float(style_pose.sx)
@@ -1485,6 +1596,7 @@ func animate(dt: float, now: float) -> void:
 		m_altitude = altitude
 		m_scale = Vector2(maxf(sx, 0.01), maxf(sy, 0.01))
 		m_rot = defeat_rot
+		m_tilt = tilt
 		m_opacity = opacity
 		m_flash = flash
 		m_gold = float(t.gold_glow) * (0.8 + 0.2 * sin(now * 3.0 + idle_phase)) if golden else 0.0

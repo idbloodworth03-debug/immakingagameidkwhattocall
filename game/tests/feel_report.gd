@@ -171,6 +171,7 @@ func _reset_stats() -> void:
 		"size_sum": 0.0, "size_n": 0, "size_war_sum": 0.0, "size_war_n": 0, "size_by_id": {}, "size_by_class": {}, "size_n_by_class": {}, "size_over": 0, "zoom_sum": 0.0, "zoom_n": 0, "ppu_max": 0.0,
 		"attack_frames": 0, "attack_slide_frames": 0, "air_attack_frames": 0, "air_attack_slide_frames": 0, "design_attack_frames": 0, "design_attack_slide_frames": 0, "attack_dbg": {}, "snap_turns": 0, "pos_snaps": 0, "attacks_started": 0, "attacks_cut": 0, "seen_views": {},
 		"anim_time": {}, "walk_slide": 0.0, "walk_slide_n": 0,
+		"held_frames": 0, "beats": 0, "tilt_frames": 0, "tilt_max": 0.0, "trail_frames": 0, "strike_view_frames": 0,
 	}
 	switched_at.clear()
 var _volley_lands := {}
@@ -542,6 +543,19 @@ func _watch_views(_delta: float) -> void:
 		_watch_size(v)
 		if v.flash > 0.3:
 			stats.flash_frames += 1
+		# Weight: held by a strong blow's beat, rocked off upright, and a
+		# ribbon in the air behind its swing.
+		if v.paused(field.now()):
+			stats.held_frames += 1
+		if v.modeled:
+			var tilt: float = v.m_tilt.length()
+			stats.tilt_max = maxf(stats.tilt_max, tilt)
+			if tilt > 2.0:
+				stats.tilt_frames += 1
+			if v.m_anim in UnitView.ATTACK_ANIMS:
+				stats.strike_view_frames += 1
+				if field._trails != null and field._trails.strength_of(field._views.find_key(v)) > 0.02:
+					stats.trail_frames += 1
 		# A health bar showing (hurt, and not yet faded away).
 		var shown_for := Feel.num("combat", "health_bar_hide_after", 2.5) + Feel.num("combat", "health_bar_fade_seconds", 0.5)
 		if v.hp_ratio < 1.0 and field.now() - v.hurt_time() < shown_for:
@@ -883,6 +897,8 @@ func _finish_fight() -> void:
 			stats.attacks_started += v.attacks_started
 			stats.attacks_cut += v.attacks_cut
 	stats.seen_views.clear()
+	stats.beats += field.hit_pauses
+	field.hit_pauses = 0
 	if field._stage != null:
 		stats.cuts += field._stage.cuts
 		stats.blends += field._stage.blends
@@ -1058,6 +1074,7 @@ func _report() -> void:
 		"  overlaps              %.1f%% of pairs overlap as bodies (footprints where they're drawn); %.0f%% of animal-frames have their picture mostly covered by a teammate, %.0f%% only by an enemy it's fighting (screen nudge %.2f tiles on average)" % [100.0 * stats.overlap_pairs / maxf(1, stats.pair_checks), 100.0 * stats.covered_by_team / uf, 100.0 * stats.covered_frames / uf, stats.spread / uf / 1000.0],
 		"  BODIES                %.2f%% of frames any two bodies overlap; %.2f%% of striking frames the striking body overlaps another (should be near 0)" % [100.0 * stats.body_overlap_frames / maxf(1, stats.body_frames), 100.0 * stats.strike_overlap_frames / maxf(1, stats.strike_frames)],
 		"  hit-stop              the whole fight is frozen %.0f%% of the time, %.1f freezes per second" % [100.0 * stats.frozen_frames / maxf(1, stats.frames), stats.freezes / maxf(0.1, stats.frames / 60.0)],
+		"  weight                %.1f strong blows a fight hold their two animals for a beat (%.2f%% of animal-frames held; the field never); %.1f%% of animal-frames rocked or leaning over 2 degrees (%.1f at the most); a ribbon shows in %.0f%% of the frames an animal is swinging" % [float(stats.beats) / maxf(1, stats.fights), 100.0 * stats.held_frames / uf, 100.0 * stats.tilt_frames / uf, stats.tilt_max, 100.0 * stats.trail_frames / maxf(1, stats.strike_view_frames)],
 		"  clutter               %.0f%% of animal-frames flashing white, %.1f damage numbers on screen on average (%.1f in busy spots), %.1f hits showing an impact (spark bursts), %.0f%% of animal-frames show a health bar; a frame draws %.1f effects as shapes over the animals and %.1f on the ground, %.1f particles, %.1f impact pictures in %.1f batches" % [100.0 * stats.flash_frames / uf, float(stats.number_frames) / maxf(1, stats.frames), float(stats.busy_numbers) / maxf(1, stats.frames), float(stats.spark_frames) / maxf(1, stats.frames), 100.0 * stats.bar_frames / uf,
 			float(stats.shape_frames) / maxf(1, stats.frames), float(stats.ground_shape_frames) / maxf(1, stats.frames), float(stats.particle_frames) / maxf(1, stats.frames), float(stats.picture_frames) / maxf(1, stats.frames), float(stats.batch_frames) / maxf(1, stats.frames)],
 		"  new effects           %.1f damage numbers a second pop up in busy spots, %.1f elsewhere; %.1f spark bursts a second" % [stats.new_numbers_busy / maxf(0.1, stats.fight_seconds), stats.new_numbers_calm / maxf(0.1, stats.fight_seconds), stats.new_sparks / maxf(0.1, stats.fight_seconds)],

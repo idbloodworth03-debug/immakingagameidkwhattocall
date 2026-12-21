@@ -311,11 +311,17 @@ func _draw_number(n: Dictionary) -> void:
 		if wide > room.x and wide > 0.0:
 			size *= room.x / wide
 	size = maxf(size, Feel.num(c, "number_min_size", 14.0))
-	var font_size := int(size * lerpf(0.4, 1.0, grow))
+	# (Drawn at its full size and scaled as it pops: it grows smoothly, not
+	# a whole pixel of type at a time, and the font is only ever cut at a
+	# few sizes. Even sizes, for the same reason.)
+	var font_size := maxi(6, roundi(size / 2.0) * 2)
 	var rise := Ease.out_cubic(t) * Feel.num(c, "number_rise_pixels", 38.0)
 	var at: Vector2 = n.at + Vector2(float(n.drift) * t, -rise)
 	var alpha := 1.0 - Ease.in_cubic(maxf(0.0, (t - 0.55) / 0.45))
-	_draw_text(_over, at, n.text, font_size, Color(n.color, alpha), maxi(4, roundi(font_size * Feel.num(c, "number_outline_share", 0.3))), 1.0)
+	var pop := lerpf(0.4, 1.0, grow)
+	_over.draw_set_transform(at, 0.0, Vector2(pop, pop))
+	_draw_text(_over, Vector2.ZERO, n.text, font_size, Color(n.color, alpha), maxi(4, roundi(font_size * Feel.num(c, "number_outline_share", 0.3))), 1.0)
+	_over.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_bars() -> void:
@@ -435,12 +441,16 @@ func _team_trail(pr: Dictionary, look: Dictionary, to: Vector2, t: float, color:
 	var size := maxf(3.0, float(look.get("size", 0.2)) * float(BattleSim.TILE) * field.field_scale())
 	var head := trail_step(pr, look, to, t)
 	var trail: Array = pr.team_trail
-	var width := Feel.num(r, "shot_trail_width", 4.0)
 	var alpha := Feel.num(r, "shot_trail_alpha", 0.75)
-	for i in range(1, trail.size()):
-		var k := float(i) / float(trail.size() - 1)
-		draw_line(trail[i - 1][0], trail[i][0], Color(color, alpha * k), maxf(1.0, width * k), true)
-	draw_arc(head, size * Feel.num(r, "shot_ring_scale", 1.5), 0.0, TAU, 18, Color(color, alpha), Feel.num(r, "shot_ring_px", 2.5), true)
+	var ring := size * Feel.num(r, "shot_ring_scale", 1.5)
+	# A soft streak, as wide at the shot as shot_trail_ring_share of its ring
+	# (never under shot_trail_width), thinning away behind it.
+	var width := maxf(Feel.num(r, "shot_trail_width", 4.0), ring * 2.0 * Feel.num(r, "shot_trail_ring_share", 0.8))
+	var path := PackedVector2Array()
+	for entry in trail:
+		path.append(entry[0])
+	Ribbon.draw(self, path, width, Color(color, alpha), Color(color, 0.0), Feel.num(r, "shot_trail_core", 0.4))
+	draw_arc(head, ring, 0.0, TAU, 18, Color(color, alpha), Feel.num(r, "shot_ring_px", 2.5), true)
 
 
 ## Where a shot is now (at `t` of its flight to `to`), noted in its streak,
@@ -489,19 +499,59 @@ static func _draw_effect(canvas: CanvasItem, fx: Dictionary) -> void:
 		"flash":
 			canvas.draw_circle(p, r * (1.0 - t), Color(color, 0.8 * (1.0 - t)))
 		"text":
-			var grow := Ease.out_back(minf(1.0, t * 4.0), 2.5)
-			_draw_text(canvas, p + Vector2(0, -26 - 30 * Ease.out_cubic(t)), fx.text, int(22 * lerpf(0.5, 1.0, grow)), Color(color, 1.0 - Ease.in_cubic(t)), 4)
+			# (At its full size, scaled as it pops: see _draw_number.)
+			var pop := lerpf(0.5, 1.0, Ease.out_back(minf(1.0, t * 4.0), 2.5))
+			canvas.draw_set_transform(p + Vector2(0, -26 - 30 * Ease.out_cubic(t)), 0.0, Vector2(pop, pop))
+			_draw_text(canvas, Vector2.ZERO, fx.text, 22, Color(color, 1.0 - Ease.in_cubic(t)), 4)
+			canvas.draw_set_transform(Vector2.ZERO)
 		"cone":
-			# A spray fanning out toward its target.
+			# A spray billowing out toward its target: a soft fan on the ground
+			# (who it reaches), and puffs that roll out along it, swell and
+			# thin away (feel.json "shots" cone_*).
+			var c := "shots"
 			var ang: float = fx.dir.angle()
 			var half := deg_to_rad(float(fx.get("spread", 60.0)) / 2.0)
 			var reach := r * Ease.out_cubic(clampf(t * 3.0, 0.0, 1.0))
+			var fade := 1.0 - Ease.in_cubic(t)
 			var fan := PackedVector2Array([p])
-			for i in 9:
-				var u := ang - half + 2.0 * half * i / 8.0
-				fan.append(p + Vector2(cos(u), sin(u) * 0.75) * reach)
-			canvas.draw_colored_polygon(fan, Color(color, 0.6 * (1.0 - t)))
-			canvas.draw_polyline(fan + PackedVector2Array([p]), Color(color.lightened(0.3), 1.0 - t), 3.0)
+			var fan_colors := PackedColorArray([Color(color, Feel.num(c, "cone_fan_alpha", 0.45) * fade)])
+			var rim := PackedVector2Array()
+			var rim_color := Color(color, Feel.num(c, "cone_rim_alpha", 0.12) * fade)
+			for i in 13:
+				var u := ang - half + 2.0 * half * i / 12.0
+				var at := p + Vector2(cos(u), sin(u) * 0.75) * reach
+				fan.append(at)
+				fan_colors.append(rim_color)
+				rim.append(at)
+			canvas.draw_polygon(fan, fan_colors)
+			canvas.draw_polyline(rim, Color(color.lightened(0.3), 0.7 * (1.0 - t)), 2.5, true)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = int(fx.seed)
+			var puff := r * Feel.num(c, "cone_puff_share", 0.1)
+			var puff_alpha := Feel.num(c, "cone_puff_alpha", 0.9)
+			var rise := r * Feel.num(c, "cone_rise", 0.1)
+			var spin := Feel.num(c, "cone_puff_spin", 0.6)
+			var picture := impact_texture("puff")
+			var tint := color.lightened(Feel.num(c, "cone_puff_lighten", 0.35))
+			for i in int(fx.get("puffs", Feel.count(c, "cone_puffs", 14))):
+				var u := ang + rng.randf_range(-half, half) * 0.85
+				var leaves := rng.randf() * 0.35
+				var far := rng.randf_range(0.4, 1.0)
+				var big := rng.randf_range(0.7, 1.3)
+				var turn := rng.randf_range(-PI, PI)
+				var k := clampf((t - leaves) / (1.0 - leaves), 0.0, 1.0)
+				if k <= 0.0:
+					continue
+				var out := Ease.out_cubic(k)
+				var at := p + Vector2(cos(u), sin(u) * 0.75) * r * far * out + Vector2(0, -rise * k)
+				var size := puff * big * (0.4 + 0.6 * out)
+				var a := (1.0 - Ease.in_cubic(k)) * puff_alpha
+				canvas.draw_set_transform(at, turn + spin * k * (1.0 if i % 2 == 0 else -1.0))
+				if picture != null:
+					canvas.draw_texture_rect(picture, Rect2(-size, -size, size * 2.0, size * 2.0), false, Color(tint, a))
+				else:
+					canvas.draw_circle(Vector2.ZERO, size, Color(tint, a))
+			canvas.draw_set_transform(Vector2.ZERO)
 		"rainbow":
 			# A rainbow beam right through the line.
 			var end: Vector2 = fx.get("end", p)

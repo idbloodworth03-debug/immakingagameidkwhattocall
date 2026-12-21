@@ -309,11 +309,12 @@ func test_slow_frames_step_the_3d_layer_down_and_calm_ones_bring_it_back() -> vo
 	check_eq(FrameGovernor.scale(), 1.0, "it starts at full quality")
 	_frames(1.0 / 60.0, window * 30)
 	check_eq(FrameGovernor.level, 0, "frames that fit leave it there")
-	# A phone managing 40 frames a second.
+	# A phone managing 40 frames a second at full quality.
 	_frames(1.0 / 40.0, window)
 	check_eq(FrameGovernor.level, 1, "a window of slow frames steps it down once")
 	check(FrameGovernor.scale() < 1.0, "the 3D layer is drawn at fewer pixels (%.2f)" % FrameGovernor.scale())
-	_frames(1.0 / 40.0, window * 20)
+	# Fewer pixels help it (45 a second now), but not enough yet.
+	_frames(1.0 / 45.0, window * 20)
 	check_eq(FrameGovernor.level, steps.size() - 1, "and on down while they stay slow, to its last step")
 	check_eq(FrameGovernor.scale(), float(steps[-1]), "never under it")
 	check(FrameGovernor.lean(), "by then the extras have gone too")
@@ -339,6 +340,7 @@ func test_a_step_that_proved_too_much_is_left_alone_for_a_while() -> void:
 	check_eq(FrameGovernor.level, 0, "tried full quality again")
 	_frames(1.0 / 40.0, window)
 	check_eq(FrameGovernor.level, 1, "which was too much: down again")
+	check(not FrameGovernor.lean(), "(fewer pixels help this phone: it hasn't given up on them)")
 	var changes := FrameGovernor.changes
 	_frames(1.0 / 60.0, raise * 2)
 	check_eq(FrameGovernor.changes, changes, "and it doesn't flip straight back (retry_seconds)")
@@ -418,3 +420,23 @@ func test_after_a_few_swings_only_the_fast_limbs_are_followed() -> void:
 		best = maxf(best, field._trails.strength_of(key))
 	check(best > 0.3, "a later swing still leaves a ribbon (%.2f)" % best)
 	field.free()
+
+
+func test_a_phone_that_fewer_pixels_dont_help_gets_its_picture_back() -> void:
+	var c: Dictionary = GameData.feel.smooth
+	var window := int(c.window_frames)
+	FrameGovernor.reset()
+	# Held to 30 frames a second whatever is drawn (a battery saver, or the
+	# game's own code being the slow part).
+	_frames(1.0 / 30.0, window)
+	check_eq(FrameGovernor.level, 1, "slow frames step it down")
+	_frames(1.0 / 30.0, window)
+	check_eq(FrameGovernor.level, 0, "no faster for it: back to full quality")
+	check_eq(FrameGovernor.scale(), 1.0, "the picture is whole again")
+	check(FrameGovernor.lean(), "with only the extras off")
+	var changes := FrameGovernor.changes
+	_frames(1.0 / 30.0, window * 30)
+	check_eq(FrameGovernor.changes, changes, "and it leaves the picture alone after that")
+	_frames(1.0 / 30.0, int(float(c.give_up_seconds) * 30.0))
+	check(FrameGovernor.changes > changes, "until much later (give_up_seconds), when it looks again")
+	FrameGovernor.reset()

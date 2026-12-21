@@ -384,7 +384,7 @@
   "cone_rise": 0.1
  },
  "smooth": {
-  "_note": "Holding a steady frame rate on slower phones (scripts/fx/frame_governor.gd). Every frame is timed by the clock; one longer than slow_factor times a target_fps-th of a second is slow (one longer than stall_seconds is a stall, a tab switch or a load, and doesn't count). When slow_share of the last window_frames were slow, the 3D animals are drawn one step down: steps are the share of their usual pixels along each side (1: all; they look a little softer, and cost much less). From step lean_from_step on (0 the first), the springs on tails and ears stop too. When no more than calm_share of the frames have been slow for raise_after_seconds, it tries one step back up; if it has to step down again within trial_seconds of that, it leaves that step alone for retry_seconds. Never in a recording. enabled false: always full quality. Only how the fight is drawn: the fight itself is the same everywhere.",
+  "_note": "Holding a steady frame rate on slower phones (scripts/fx/frame_governor.gd). Every frame is timed by the clock; one longer than slow_factor times a target_fps-th of a second is slow (one longer than stall_seconds is a stall, a tab switch or a load, and doesn't count). When slow_share of the last window_frames were slow, the 3D animals are drawn one step down: steps are the share of their usual pixels along each side (1: all; they look a little softer, and cost much less). From step lean_from_step on (0 the first), the springs on tails and ears stop too. When no more than calm_share of the frames have been slow for raise_after_seconds, it tries one step back up; if it has to step down again within trial_seconds of that, it leaves that step alone for retry_seconds. Fewer pixels only help a phone that is slow at drawing: if after a step down the frames are not at least helps_share shorter than they were at full quality (a phone held to 30 frames a second by its battery saver, or slow at the game's own code), it goes back to full quality and leaves the picture alone for give_up_seconds, with only the springs off. Never in a recording. enabled false: always full quality. Only how the fight is drawn: the fight itself is the same everywhere.",
   "enabled": true,
   "target_fps": 60.0,
   "slow_factor": 1.2,
@@ -395,6 +395,8 @@
   "raise_after_seconds": 8.0,
   "trial_seconds": 5.0,
   "retry_seconds": 45.0,
+  "helps_share": 0.1,
+  "give_up_seconds": 600.0,
   "steps": [1.0, 0.85, 0.72, 0.6],
   "lean_from_step": 2
  },

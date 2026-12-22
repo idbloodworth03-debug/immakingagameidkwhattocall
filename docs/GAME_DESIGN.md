@@ -923,7 +923,7 @@ trees, rocks, ice, reeds or city things behind it, water for Ocean and
 Wetlands animals, snow, pollen, leaves, bubbles or fireflies drifting by).
 Drag to spin it, pinch to zoom, tap it to make it react (a fidget, its
 attack, a victory dance, a Stun animal's big wind-up, in turn); it idles and
-fidgets on its own. Below it: the same info as the hold popup, its level
+fidgets on its own. Below it: the same info as the hold popup, its class and what the class does in a line (Tank Destroyer: "Huge damage to Tanks. Catches fliers down low."), its level
 and the Upgrade button, and its Ranger Journal entry (where it lives, true
 facts, how to help; for a Mythic, the legend and the real clue behind it).
 An animal you haven't found shows as a dark silhouette. The model loads

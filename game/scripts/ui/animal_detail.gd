@@ -104,19 +104,7 @@ func _build() -> void:
 	if is_tool:
 		what_row.add_child(UIKit.paragraph(GameData.card_line(animal_id), 21, UIKit.TEXT))
 	else:
-		var cls := GameData.class_info(GameData.class_of(animal_id))
-		what_row.add_child(UIKit.icon_rect(GameData.ui_icon(String(cls.icon)), Color(String(cls.color)), 44))
-		var words := UIKit.vbox(2)
-		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var trait_id := GameData.trait_of(animal_id)
-		var title_text := String(cls.name) + (" · " + String(GameData.traits[trait_id].name) if trait_id != "" else "")
-		words.add_child(UIKit.label(title_text, 26, Color(String(cls.color)).lightened(0.35)))
-		# What its class does (a Specialist: its trait), then its own trick.
-		var job := String(GameData.traits[trait_id].get("line", "")) if trait_id != "" else String(cls.get("line", ""))
-		if job != "" and job != GameData.card_line(animal_id):
-			words.add_child(UIKit.paragraph(job, 19, UIKit.TEXT_DIM))
-		words.add_child(UIKit.paragraph(GameData.card_line(animal_id), 20, UIKit.TEXT))
-		what_row.add_child(words)
+		_class_words(what_row, animal_id, true)
 		var habitat: Dictionary = GameData.habitats.get(String(animal.get("habitat", "")), {})
 		if not habitat.is_empty():
 			# Its biome (the card's front leaves it out).
@@ -159,6 +147,36 @@ func _build() -> void:
 
 
 ## One stat: a small tile with the name over the value.
+## An animal's class in a panel of its own: its icon, its name (and trait)
+## and what the class does in a line (the 3D viewer shows it under the
+## card).
+static func class_row(id: String) -> Control:
+	var panel := UIKit.well(14)
+	var row := UIKit.hbox(12)
+	panel.add_child(row)
+	_class_words(row, id, false)
+	return panel
+
+
+## Fills `row` with an animal's class: its icon, its name (and trait), what
+## the class does in a line (a Specialist: its trait) and, with `trick`,
+## the animal's own attack style under it.
+static func _class_words(row: Control, id: String, trick: bool) -> void:
+	var cls := GameData.class_info(GameData.class_of(id))
+	row.add_child(UIKit.icon_rect(GameData.ui_icon(String(cls.icon)), Color(String(cls.color)), 44))
+	var words := UIKit.vbox(2)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var trait_id := GameData.trait_of(id)
+	var title_text := String(cls.name) + (" · " + String(GameData.traits[trait_id].name) if trait_id != "" else "")
+	words.add_child(UIKit.label(title_text, 26, Color(String(cls.color)).lightened(0.35)))
+	var job := String(GameData.traits[trait_id].get("line", "")) if trait_id != "" else String(cls.get("line", ""))
+	if job != "" and (not trick or job != GameData.card_line(id)):
+		words.add_child(UIKit.paragraph(job, 20 if not trick else 19, UIKit.TEXT if not trick else UIKit.TEXT_DIM))
+	if trick:
+		words.add_child(UIKit.paragraph(GameData.card_line(id), 20, UIKit.TEXT))
+	row.add_child(words)
+
+
 func _add_stat(grid: GridContainer, stat_name: String, value: String) -> void:
 	var tile := UIKit.well(10, 14)
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL

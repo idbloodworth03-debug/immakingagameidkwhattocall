@@ -4,8 +4,9 @@ extends Control
 ## little scene of its habitat (HabitatStage), as a real 3D model
 ## (tools/creatures/export_gltf.py): drag to spin it, pinch (or the mouse
 ## wheel) to zoom, tap it for a reaction. It idles, with a little fidget now
-## and then. Below: the same info as the hold popup (InfoPop), its Ranger
-## Journal entry (data/journal.json), and the Upgrade button.
+## and then. Below: the same info as the hold popup (InfoPop), its class and
+## what the class does in a line, its Ranger Journal entry
+## (data/journal.json), and the Upgrade button.
 ##
 ## The 3D is drawn into its own SubViewport at the phone's real resolution
 ## (up to view.render_scale_max), with its own world, and only while the
@@ -603,6 +604,8 @@ func _build_info() -> void:
 	pop.size = Vector2(width, pop.size.y)
 	pop.custom_minimum_size = pop.size
 	_info_box.add_child(pop)
+	# Its class's job in a line (the card above has its own trick).
+	_info_box.add_child(AnimalDetail.class_row(GameData.plays_as(animal_id)))
 
 	# Level and Upgrade (or where to find it).
 	var row := UIKit.hbox(16)

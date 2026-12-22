@@ -163,6 +163,7 @@ func _show(index: int) -> void:
 	field.fx.effects.clear()
 	field.fx.projectiles.clear()
 	field.fx.particles.clear()
+	field.flames.clear()
 	field.snap_camera()
 	_accumulator = 0.0
 	_age = 0.0

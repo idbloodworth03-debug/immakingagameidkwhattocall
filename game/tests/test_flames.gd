@@ -207,3 +207,16 @@ func test_a_fire_breather_turns_to_breathe_at_a_target_behind_it() -> void:
 	for i in 120:
 		field._process(1.0 / 60.0)
 	check(absf(wrapf(view.facing - before, -180.0, 180.0)) < 5.0, "and back to how the fight has it once the breath is over")
+
+
+func test_the_showcase_starts_each_little_fight_with_no_fire_left_burning() -> void:
+	var made := _field()
+	var field: BattleField = made.field
+	field.flames.line(Vector2(100, 400), Vector2(500, 400), 30.0, 3.0)
+	field.flames.gout(1, Vector2(300, 300), 60.0, 0.3)
+	field.flames.ball(Vector2(300, 300), 40.0, 0.4)
+	field.flames.clear()
+	check(not field.flames.burning(), "cleared, nothing burns")
+	check_eq(field.flames.build()[1].size(), 0, "and nothing is drawn")
+	var code := FileAccess.get_file_as_string("res://scripts/ui/style_showcase.gd")
+	check(code.contains("field.flames.clear()"), "the attack styles' showcase clears the fire when it sets up its next fight")

@@ -703,7 +703,9 @@ BODY_WALK = {"insect": insect_walk, "fish": fish_hop, "cetacean": cetacean_slide
 
 
 ATTACKS = {"dive": bird_strike, "pounce_bite": pounce_bite, "bite": bite, "swipe": swipe, "charge": charge, "stomp": stomp, "throw": throw,
-           "spit": spit, "snap": snap, "flutter_dive": flutter_dive, "winged_dive": winged_dive}
+           "spit": spit, "snap": snap, "flutter_dive": flutter_dive, "winged_dive": winged_dive,
+           # (The Dragon's fire breath is key poses only, strikes.json; its card keeps the swoop it was drawn in.)
+           "fire_blast": winged_dive}
 
 
 # --- Personality and celebrations ----------------------------------------------------

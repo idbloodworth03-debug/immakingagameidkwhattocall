@@ -237,17 +237,19 @@ func _cells(field: BattleField) -> Array:
 func test_each_attack_style_gets_its_own_impact() -> void:
 	var want := {"swipe": "claw", "rake": "claw", "dive": "claw", "bite": "bite", "pounce_bite": "bite",
 		"stomp": "heavy", "slam": "heavy", "charge": "heavy", "pound": "heavy", "handstand": "heavy",
-		"throw": "shot", "lob": "shot", "spit": "splat", "no_such_style": "pow"}
+		"throw": "shot", "lob": "shot", "spit": "splat", "fire_blast": "fire", "no_such_style": "pow"}
 	for style in want:
 		check_eq(BattleField.impact_look_for(style), want[style], "a %s" % style)
-	# Every animal's attacks have a look, and every look a picture.
+	# Every animal's attacks have a look, and every look a picture (but a
+	# breath of fire, which is its own: fx/flames.gd, test_flames.gd).
 	var cells: Dictionary = GameData.feel.get("impacts", {}).get("cells", {})
 	for id in GameData.cards:
 		if not UnitSprites.has(id):
 			continue
 		for anim in ["attack", "attack2"]:
 			var look := BattleField.impact_look_for(UnitSprites.attack_style(id, anim))
-			check(cells.has(look) and FxLayer.impact_texture(String(cells.get(look, ""))) != null, "%s's %s has a picture (%s)" % [id, anim, look])
+			var own_fire := look == "fire" and String(cells.get(look, "?")) == ""
+			check(cells.has(look) and (own_fire or FxLayer.impact_texture(String(cells.get(look, ""))) != null), "%s's %s has a picture (%s)" % [id, anim, look])
 	check(FxLayer.impact_texture("puff") != null, "and the dust puff")
 	# In a fight: the Bear's swipe rakes, a stomp bursts with dust at the
 	# target's feet, a throw twinkles, a spit splats.

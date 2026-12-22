@@ -155,7 +155,8 @@ Griffin, Dragon). Each sets `motion["body"]`, which picks its idle, walk
 and death in `motion.py`: butterflies flutter, fish flop and hop on land,
 dolphins and whales belly-slide, shrimp scuttle, winged animals fly with
 their legs tucked. Attacks for them: `spit` (a shot from the mouth),
-`snap` (a shrimp's claw), `flutter_dive` and `winged_dive`; upright animals
+`snap` (a shrimp's claw), `flutter_dive`, `winged_dive` and `fire_blast`
+(the Dragon's fire breath: key poses only, the game draws the fire); upright animals
 walk with the `biped` gait and lizards add `wiggle`.
 
 ## Attacks

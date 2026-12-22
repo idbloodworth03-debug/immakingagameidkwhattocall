@@ -118,6 +118,10 @@ class Model:
 	## (a jump to a new spot starts them afresh).
 	var springs: SpringBoneSimulator3D
 	var stood := Vector3.INF
+	## Its head and jaw bones (-1: it has none by that name), for a breath
+	## of fire: where it leaves the mouth, and the jaw thrown open for it.
+	var head := -1
+	var jaw := -1
 
 
 static func make(on: BattleField) -> ModelStage:
@@ -556,6 +560,8 @@ static func new_model(id: String, outline_width: float, manual := false, from: P
 	if not skeletons.is_empty():
 		m.skeleton = skeletons[0]
 		m.tips = limb_ends(m.skeleton)
+		m.head = m.skeleton.find_bone("head")
+		m.jaw = m.skeleton.find_bone("jaw")
 		if manual:
 			add_springs(m)
 	var players := m.body.find_children("*", "AnimationPlayer", true, false)
@@ -666,6 +672,20 @@ func bone_place(key: Variant, bone: int) -> Vector3:
 	return Vector3(on_screen.x, on_screen.y, (world - m.pivot.global_position).dot(camera.basis.z))
 
 
+## Where the mouth of the model under `key` is on the screen right now (the
+## field's own pixels): feel.json styles breath_mouth, a point in its head
+## bone's own space (across, along the bone toward the nose, up). INF if it
+## has no model or no head bone.
+func mouth(key: Variant) -> Vector2:
+	var m: Model = _models.get(key)
+	if m == null or m.skeleton == null or m.head < 0 or camera == null or camera.size <= 0.0:
+		return Vector2.INF
+	var spot: Array = GameData.feel.get("styles", {}).get("breath_mouth", [0.0, 0.48, -0.05])
+	var world := m.skeleton.global_transform * (m.skeleton.get_bone_global_pose(m.head) * Vector3(float(spot[0]), float(spot[1]), float(spot[2])))
+	var at := world - camera.position
+	return field.size / 2.0 + Vector2(at.dot(camera.basis.x), -at.dot(camera.basis.y)) * (field.size.y / camera.size)
+
+
 ## Points an orthographic camera down at the camera's tilt (angle()) so that
 ## field point `middle` (field units) is the view's middle, at `ppu` screen
 ## pixels a tile, `view_height` pixels tall.
@@ -771,6 +791,16 @@ func _pose(m: Model, v: UnitView, now: float, dt: float, ppu: float, right: Vect
 					m.player.seek(target, true)
 			else:
 				m.player.seek(target, true)
+	# Breathing fire: its jaw thrown open and its head tipped at the ground,
+	# on top of whatever its animation has them doing (which sets them
+	# afresh every frame, so this never builds up).
+	if v.m_gape > 0.01 and m.skeleton != null:
+		if m.jaw >= 0:
+			var open := deg_to_rad(Feel.num("styles", "breath_jaw_degrees", 34.0)) * v.m_gape
+			m.skeleton.set_bone_pose_rotation(m.jaw, m.skeleton.get_bone_pose_rotation(m.jaw) * Quaternion(Vector3.RIGHT, open))
+		if m.head >= 0:
+			var nod := deg_to_rad(Feel.num("styles", "breath_head_degrees", 14.0)) * v.m_gape
+			m.skeleton.set_bone_pose_rotation(m.head, m.skeleton.get_bone_pose_rotation(m.head) * Quaternion(Vector3.RIGHT, nod))
 	# Its cartoon face (UnitView chooses it, as for the sprite).
 	if m.toon:
 		# A flat-color model's face is blendshapes (its spinning dizzy eyes

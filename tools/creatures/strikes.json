@@ -523,6 +523,32 @@
      "beat": {"pitch": 0.06, "move": [0.0, 0.13, -0.08], "legs": {"fl.L": [0.2, 0.2, 0.1], "fl.R": [0.2, 0.2, 0.1]}, "tail": [0.2, -0.1]}
     },
     "fill": true
+   },
+   "fire_blast": {
+    "_note": "The Dragon's attack: it rears back in the air, wings thrown up and its head drawn back with its cheeks full, then throws its head down at its target with its jaws wide and holds them open, shaking, while the fire pours out (the game draws the fire from its mouth: scripts/fx/flames.gd).",
+    "like": "winged.winged_dive",
+    "tip": "head",
+    "overlap": {"replace": true, "lead": {"core": 1.0, "chest": 0.75, "neck": 0.5, "head": 0.25}},
+    "keys": [
+     [0.0, "rest"],
+     ["hit-0.3", "draw"],
+     ["hit-0.15", "gathered"],
+     ["hit-0.06", "release"],
+     ["hit", "blast"],
+     ["hit+0.12", "roar"],
+     ["hit+0.27", "roar2"],
+     ["hit+0.42", "settle", "flow"],
+     [1.0, "rest"]
+    ],
+    "poses": {
+     "draw": {"pitch": 0.34, "move": [0.0, -0.16, 0.12], "swell": 0.06, "wings": [0.55, 0.3, 0.2, 0.35, 0.0], "bones": {"chest": [0.08, 0.0, 0.0], "neck": [0.35, 0.0, 0.0], "head": [-0.2, 0.0, 0.0], "jaw": [0.1, 0.0, 0.0]}, "scale": {"head": [1.14, 1.14, 1.14]}, "legs": {"fl.L": [0.3, -0.3, 0.0, 0.3], "fl.R": [0.3, -0.3, 0.0, -0.3], "hl.L": [-0.2, -0.2, 0.1], "hl.R": [-0.2, -0.2, 0.1]}, "tail": [-0.6, 0.3], "ears": [-0.5, 0.0]},
+     "gathered": {"like": "draw", "times": 1.15},
+     "release": {"pitch": 0.1, "move": [0.0, -0.04, 0.06], "swell": 0.03, "wings": [0.2, 0.1, 0.05, 0.0, 0.0], "bones": {"neck": [0.1, 0.0, 0.0], "head": [0.0, 0.0, 0.0], "jaw": [-0.4, 0.0, 0.0]}, "scale": {"head": [1.08, 1.08, 1.08]}, "tail": [0.0, 0.1], "ears": [-0.3, 0.0]},
+     "blast": {"pitch": -0.26, "move": [0.0, 0.2, -0.1], "stretch": 0.06, "wings": [-0.35, -0.15, -0.05, -0.45, 0.0], "bones": {"chest": [-0.05, 0.0, 0.0], "neck": [-0.3, 0.0, 0.0], "head": [-0.12, 0.0, 0.0], "jaw": [-1.3, 0.0, 0.0]}, "shift": {"head": [0.0, 0.07, 0.0]}, "legs": {"fl.L": [0.2, 0.2, 0.0, 0.2], "fl.R": [0.2, 0.2, 0.0, -0.2], "hl.L": [-0.4, 0.2, 0.0], "hl.R": [-0.4, 0.2, 0.0]}, "tail": [0.6, -0.3], "ears": [-0.7, 0.0]},
+     "roar": {"like": "blast", "times": 1.06, "bones": {"head": [-0.14, 0.0, 0.16], "jaw": [-1.3, 0.0, 0.0]}, "tail": [0.7, 0.4]},
+     "roar2": {"like": "blast", "times": 0.8, "bones": {"head": [-0.1, 0.0, -0.14], "jaw": [-1.1, 0.0, 0.0]}, "tail": [0.5, -0.5]},
+     "settle": {"pitch": 0.06, "move": [0.0, 0.03, 0.03], "wings": [0.25, 0.1, 0.05, 0.1, 0.0], "bones": {"neck": [0.05, 0.0, 0.0], "jaw": [-0.15, 0.0, 0.0]}, "tail": [-0.1, 0.1]}
+    }
    }
   }
  },

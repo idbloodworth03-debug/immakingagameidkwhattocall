@@ -79,5 +79,5 @@ def make():
     add_face(c, eye_dir=(-0.7, 0.6, 0.3), eye_radius=0.022, eye_sink=0.008, nose_radius=0.012, iris="#e8a020", pupil="round")
     c.cartoon = {"head": 1.5}
     c.fur = {"strands": False, "variation": 0.0, "sheen": 0.35, "bump": 0.1, "roughness": 0.45, "specular": 0.4}
-    c.motion.update({"attack": "winged_dive", "altitude": 0.55, "flap": 0.65, "hover_power": 0.5, "cycle_tiles": 2.0})
+    c.motion.update({"attack": "fire_blast", "altitude": 0.55, "flap": 0.65, "hover_power": 0.5, "cycle_tiles": 2.0})
     return c

@@ -10,6 +10,11 @@ attack style, how big and how long: data/feel.json "impacts").
     impact_splat    a splat of green goo with drops
     impact_twinkle  a 4-point star
 
+And the flames' noise (scripts/fx/flame.gdshader): noise_flame.png, a
+128-pixel picture of soft cloudy noise that repeats without a seam, a
+different cloud in its red, green and blue. The shader scrolls it up a
+flame to make it lick and flicker.
+
 Each is drawn at 4x with PIL and shrunk (premultiplied, Lanczos), so the
 edges come out smooth; the outline is thick enough to read on a 40-pixel
 cell. Godot imports them lossless with mipmaps (project.godot's texture
@@ -296,6 +301,51 @@ def twinkle():
     return img
 
 
+def flame_noise(size=128):
+    """Cloudy noise that repeats without a seam: three sizes of soft blobs
+    added up (4, 8 and 16 across the picture), a different cloud in each
+    of red, green and blue."""
+    img = Image.new("RGB", (size, size))
+    px = img.load()
+    layers = []
+    for channel in range(3):
+        rng = random.Random(71 + channel * 13)
+        grids = []
+        for cells in (4, 8, 16):
+            grids.append((cells, [[rng.random() for _ in range(cells)] for _ in range(cells)]))
+        layers.append(grids)
+
+    def smooth(t):
+        return t * t * (3.0 - 2.0 * t)
+
+    def sample(grids, x, y):
+        total, weight, amp = 0.0, 0.0, 1.0
+        for cells, grid in grids:
+            fx, fy = x * cells, y * cells
+            x0, y0 = int(fx) % cells, int(fy) % cells
+            x1, y1 = (x0 + 1) % cells, (y0 + 1) % cells
+            tx, ty = smooth(fx - int(fx)), smooth(fy - int(fy))
+            top = grid[y0][x0] + (grid[y0][x1] - grid[y0][x0]) * tx
+            low = grid[y1][x0] + (grid[y1][x1] - grid[y1][x0]) * tx
+            total += (top + (low - top) * ty) * amp
+            weight += amp
+            amp *= 0.5
+        return total / weight
+
+    values = [[[sample(layers[c], x / size, y / size) for c in range(3)] for x in range(size)] for y in range(size)]
+    # Stretched to use the whole range, so the shader's thresholds mean the same every time.
+    for c in range(3):
+        low = min(values[y][x][c] for y in range(size) for x in range(size))
+        high = max(values[y][x][c] for y in range(size) for x in range(size))
+        for y in range(size):
+            for x in range(size):
+                values[y][x][c] = (values[y][x][c] - low) / (high - low)
+    for y in range(size):
+        for x in range(size):
+            px[x, y] = tuple(int(round(v * 255)) for v in values[y][x])
+    return img
+
+
 PICTURES = {
     "impact_pow": pow_burst,
     "impact_claw": claw,
@@ -330,9 +380,10 @@ def main():
         img = shrink(draw())
         img.save(os.path.join(OUT, name + ".png"), optimize=True)
         made[name] = img
+    flame_noise().save(os.path.join(OUT, "noise_flame.png"), optimize=True)
     if "--preview" in sys.argv:
         preview(sys.argv[sys.argv.index("--preview") + 1], made)
-    print("%d impact pictures written to %s" % (len(made), OUT))
+    print("%d impact pictures and the flames' noise written to %s" % (len(made), OUT))
 
 
 if __name__ == "__main__":

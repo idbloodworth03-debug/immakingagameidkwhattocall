@@ -2462,7 +2462,7 @@
   },
   "motion": {
    "altitude": 0.55,
-   "attack": "winged_dive",
+   "attack": "fire_blast",
    "body": "winged",
    "cycle_tiles": 2.0,
    "flap": 0.65,

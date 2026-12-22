@@ -108,6 +108,8 @@ var _punch := 0.0
 ## The arcs strikes leave in the air (SwingTrails).
 var _trails: SwingTrails
 var _trails_under: _Painter
+## The fights' fire (fx/flames.gd): the Dragon's burning lines and breath.
+var flames: Flames
 ## For the feel report: how many blows paused the two animals in them.
 var hit_pauses := 0
 ## Shakes (shake()): every which way (_trauma), and along a heavy blow
@@ -225,6 +227,13 @@ func _ready() -> void:
 	_units.y_sort_enabled = true
 	_world.add_child(_units)
 	_world.add_child(_trails)
+	# Fire, over the animals standing in it (its scorched ground is drawn
+	# under them: _draw_decor).
+	flames = Flames.new()
+	flames.where = breath_from
+	flames.puff = func(kind: String, at: Vector2, vel: Vector2, seconds: float, bit: float, color: Color, gravity: float) -> void:
+		fx.particle(kind, at, vel, seconds, bit, color, gravity, 1.6)
+	_world.add_child(flames)
 	_banners = _Painter.new(_draw_banners)
 	_world.add_child(_banners)
 	fx = FxLayer.new(self)
@@ -782,6 +791,21 @@ func view_for_key(key: Variant) -> UnitView:
 	return _views.get(key, null)
 
 
+## Where the animal under `key` breathes fire from, for Flames: [its mouth
+## on the screen, where it stands, on a fire-breath run?], or [] once it's
+## gone.
+func breath_from(key: Variant) -> Array:
+	var v: UnitView = _views.get(key, null)
+	if v == null or v.defeat >= 0.0 or v.fighter == null or not v.fighter.alive:
+		return []
+	var mouth := v.middle() + v.move_dir * UnitSprites.top(v.id) * v.body.k * 0.35
+	if _stage != null and v.modeled:
+		var at := _stage.mouth(key)
+		if at.is_finite():
+			mouth = at
+	return [mouth, v.position, int(v.fighter.memory.get("run_left", 0)) > 0]
+
+
 # --- Hit-stop and shake ----------------------------------------------------
 
 ## True during a hit-stop: the fight should not step.
@@ -1017,6 +1041,9 @@ func _process(delta: float) -> void:
 		_stage.sync(_views, _time, dt)
 		_trails.sample(_stage, _views, _time, dt)
 		_trails_under.queue_redraw()
+	# (After the models are posed: a breath of fire starts at a mouth.)
+	flames.crowded = fx.crowded
+	flames.step(dt)
 	_remove_finished()
 	_terrain.queue_redraw()
 	_decor.queue_redraw()
@@ -1543,15 +1570,12 @@ func _show_style(e: Dictionary) -> void:
 				gulp.age = swell.age
 			Sound.play("heal", -10.0, 0.2)
 		"fire_line":
-			# The Dragon's fire-breath run: a line of fire along the ground,
-			# its flames drawn over the animals standing in it.
-			var line := fx.effect("fire_line", to_screen(e.x1, e.y1), maxf(8.0, int(e.width) * s), Color(String(looks.get("fire", "#ff6a2a"))), float(e.seconds))
-			line.end = to_screen(e.x2, e.y2)
-			line.reveal = Feel.num("styles", "fire_reveal_seconds", 0.35)
-			line.flame = Color(String(looks.get("flame", "#ffc23a")))
-			var scorch := _blast("fire", line.end, 750 * s, true)
-			if not scorch.is_empty():
-				scorch.age = -float(line.reveal)
+			# The Dragon's fire-breath run: its breath lights a line of fire
+			# along the ground, which burns over the animals standing in it.
+			var breather := view_for_uid(e.uid)
+			flames.line(to_screen(e.x1, e.y1), to_screen(e.x2, e.y2), maxf(8.0, int(e.width) * s), float(e.seconds),
+				breather.key if breather != null else null)
+			shake(Feel.num("styles", "fire_line_shake", 0.05))
 			Sound.play("whoosh", -2.0, 0.05)
 		"dig":
 			# The Fox digs down again: a spray of earth.
@@ -1765,6 +1789,12 @@ func _schedule_hit(e: Dictionary) -> Dictionary:
 			# Hit by the same spray or beam: lands with it.
 			delay = maxf(delay, float(_shot_land.get(int(e.from), _time)) - _time)
 		hit.at = _time + delay
+		# A breath of fire (the Dragon's attack) pours from its mouth onto its
+		# target, a beat ahead of the hit it lands.
+		if target != null and impact_look_for(String(hit.style)) == "fire":
+			var f := "flames"
+			hit.breath = flames.gout(attacker.key, target.middle(), impact_size(target, Feel.num(f, "gout_wide_share", 0.8)),
+				Feel.num(f, "gout_seconds", 0.34), maxf(0.0, delay - Feel.num(f, "gout_lead_seconds", 0.06)))
 	if target != null and target.fighter != null:
 		hit.max_hp = target.fighter.max_hp
 		target.pending_damage += int(e.get("dealt", e.amount))
@@ -1856,6 +1886,9 @@ func _land(hit: Dictionary) -> void:
 	# the one that played).
 	var look := impact_look_for(String(hit.get("style", style)))
 	# Busy fights keep the biggest hits' impacts (fx.allow_sparks).
+	if hit.has("breath") and (big or knockout):
+		# (Its fire bursts bigger where a big hit lands.)
+		hit.breath.big = Feel.num("flames", "gout_big", 1.35)
 	if not quiet and (fx.allow_sparks(amount) or strong):
 		_impact(look, target, attacker, at, dir, strong, big or knockout)
 	var kind := "hurt_enemy" if target == null or target.team != home_team else "hurt_own"
@@ -1908,7 +1941,7 @@ func _beat(target: UnitView, attacker: UnitView, dir: Vector2, strong: bool, big
 
 
 ## Which impact look an attack style gets (feel.json "impacts" by_style:
-## claw, bite, heavy, shot, splat; "otherwise" for any other, pow).
+## claw, bite, heavy, shot, splat, fire; "otherwise" for any other, pow).
 static func impact_look_for(style: String) -> String:
 	var info: Dictionary = GameData.feel.get("impacts", {})
 	return String(info.get("by_style", {}).get(style, info.get("otherwise", "pow")))
@@ -2002,6 +2035,9 @@ func _impact(look: String, target: UnitView, attacker: UnitView, at: Vector2, di
 	var stagger := Feel.num(c, "puff_stagger_frames", 1.0)
 	if big and cell != "pow":
 		fx.impact("pow", spot, clampf(tall * Feel.num(c, "big_pow_share", 0.85), size, Feel.num(c, "size_max_pixels", 120.0) * 1.15), randf() < 0.5)
+	if cell == "":
+		# No picture of its own: a breath of fire is its own (fx/flames.gd).
+		return
 	fx.impact(cell, spot, size, flip)
 	# Dust puffs: a heavy blow's along the ground at the target's feet (its
 	# only puffs, however hard)...
@@ -2335,6 +2371,7 @@ func _draw_decor(canvas: CanvasItem) -> void:
 	_draw_ambient(canvas)
 	_draw_highlight(canvas, field)
 	fx.draw_ground(canvas)
+	flames.paint_ground(canvas)
 	for f in sim.fighters:
 		if f.alive and f.kind == "bait":
 			_draw_bait(canvas, f, s)

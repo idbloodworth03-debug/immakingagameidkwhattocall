@@ -250,6 +250,13 @@ var _lunge_cap := INF
 var rock := Vector2.ZERO
 var rock_v := Vector2.ZERO
 var m_tilt := Vector2.ZERO
+## A fire-breather (its attack's impacts look is fire) and how far its
+## drawn facing is turned off the fight's to breathe at its target, degrees.
+var _breathes := false
+var _aim_off := 0.0
+## How wide a 3D model's mouth is thrown open to breathe fire (0-1; its
+## attack style's pose asks for it, eased in and out: styles breath_*).
+var m_gape := 0.0
 var _lean3 := Vector2.ZERO
 var _lean_v := Vector2.ZERO
 var _lean_ready := false
@@ -296,6 +303,7 @@ static func make(owner_field: BattleField, f: BattleSim.Fighter, view_key: Varia
 	var v := UnitView.new()
 	v.field = owner_field
 	v.key = view_key
+	v._breathes = BattleField.impact_look_for(UnitSprites.attack_style(f.card.id)) == "fire"
 	v.id = f.card.id
 	v.team = f.team
 	v.flying = f.is_flying()
@@ -560,7 +568,15 @@ func sync(f: BattleSim.Fighter, at: Vector2, dt: float, now: float) -> void:
 		var now_heading := BattleField.view_dir(Vector2(f.heading))
 		var from := atan2(was.x, -was.y)
 		var to := atan2(now_heading.x, -now_heading.y)
-		_face(rad_to_deg(lerp_angle(from, to, field.blend)))
+		var heading := rad_to_deg(lerp_angle(from, to, field.blend))
+		# A fire-breather turns to breathe at its target at once and back
+		# after (the fight holds a body's heading through its blow, so a
+		# Dragon just off its run would breathe over its shoulder).
+		var off := 0.0
+		if _breathes and attacking(now) and attack_dir.length() > 0.0:
+			off = wrapf(rad_to_deg(atan2(attack_dir.x, -attack_dir.y)) - heading, -180.0, 180.0)
+		_aim_off = move_toward(_aim_off, off, Feel.num("styles", "breath_turn_degrees_per_second", 1100.0) * dt)
+		_face(heading + _aim_off)
 
 
 ## The health it shows: the fight's, plus the damage from hits still on their way.
@@ -1543,6 +1559,14 @@ func animate(dt: float, now: float) -> void:
 	sy *= float(style_pose.sy)
 	offset.y -= float(style_pose.lift)
 	rot += float(style_pose.rot)
+	# Breathing fire: its mouth opens (ModelStage), and a model noses down
+	# at what it breathes on, tipped the way it's heading.
+	var gape := float(style_pose.get("gape", 0.0)) if defeat < 0.0 else 0.0
+	if dt > 0.0:
+		m_gape = lerpf(m_gape, gape, 1.0 - exp(-dt / maxf(0.01, Feel.num("styles", "breath_ease_seconds", 0.09))))
+	if modeled and m_gape > 0.01 and defeat < 0.0:
+		var heading := deg_to_rad(facing)
+		tilt += Vector2(sin(heading), -cos(heading)) * Feel.num("styles", "breath_dip_degrees", 16.0) * m_gape
 	look.position = offset
 	if modeled:
 		m_face = _face_mode(t, anim, now, since, windup, celebrating, stunned, slowed)

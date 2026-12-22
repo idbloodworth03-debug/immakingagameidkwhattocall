@@ -260,7 +260,20 @@ def hit_pop():
     return mix(at(0.8 * pop_, 0.0, total), at(0.5 * click, 0.0, total), at(0.7 * low, 0.0, total), at(0.5 * puff, 0.002, total))
 
 
+def hit_fire():
+    """A breath of fire landing: a whoomp as it catches (a low thump under a
+    rush of air that swells and falls away) and a short crackle after it."""
+    total = 0.42
+    t = t_axis(0.36)
+    rush = _hiss(15, 0.36, 0.3, 0.93) * np.clip(t / 0.03, 0, 1) * np.exp(-t / 0.11)
+    thump = envelope(tone(140, 0.3, "sine", 48), attack=0.004, decay=0.09)
+    tc = t_axis(0.3)
+    crackle = _hiss(16, 0.3, 0.05, 0.6) * (np.random.default_rng(17).uniform(0, 1, len(tc)) > 0.94) * np.exp(-tc / 0.12)
+    return mix(at(2.2 * rush, 0.0, total), at(0.9 * thump, 0.0, total), at(0.7 * lowpass(crackle, 0.3), 0.05, total))
+
+
 SFX.update({
+    "hit_fire": hit_fire,
     "hit_claw": hit_claw,
     "hit_bite": hit_bite,
     "hit_heavy": hit_heavy,

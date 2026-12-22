@@ -80,8 +80,9 @@ func _color(key: String, fallback: String) -> Color:
 	return Color(String(GameData.feel.get("styles", {}).get(key, fallback)))
 
 
-## How the body is posed this frame ({"sx", "sy", "lift", "rot", "tint"}),
-## and the props and particles that go with it.
+## How the body is posed this frame ({"sx", "sy", "lift", "rot", "tint"};
+## "gape": breathing fire, its mouth thrown open, 0-1), and the props and
+## particles that go with it.
 func pose(f: BattleSim.Fighter, now: float, dt: float) -> Dictionary:
 	var p := {"sx": 1.0, "sy": 1.0, "lift": 0.0, "rot": 0.0, "tint": Color.WHITE}
 	_time = now
@@ -209,13 +210,13 @@ func pose(f: BattleSim.Fighter, now: float, dt: float) -> Dictionary:
 					_puffs(dt, "glow", _color("feast", "#b48cff"), Vector2(0.0, -0.5), Vector2(0, -40), 0.5, 6.0)
 			"strafe":
 				if int(f.memory.get("run_left", 0)) > 0:
-					# A fire-breath run: leaning in, flames pouring down ahead.
+					# A fire-breath run: nose down, jaws wide, fire pouring from
+					# its mouth onto the line it lights (fx/flames.gd draws it).
 					state = "breath"
-					p.rot = view.move_dir.x * 12.0
-					p.lift = 6.0
-					var ahead := view.move_dir * 0.35
-					var fire := _color("fire", "#ff6a2a") if randf() < 0.5 else _color("flame", "#ffc23a")
-					_puffs(dt, "glow", fire, Vector2(ahead.x, ahead.y * 0.6 - 0.55), view.move_dir * 140.0 + Vector2(0, 170), 0.025, 11.0)
+					p.gape = 1.0
+					if not view.modeled:
+						p.rot = view.move_dir.x * 12.0
+						p.lift = 6.0
 			"flip":
 				if int(f.memory.get("ball", 0)) > 0:
 					# Curled up in a ball, rocking a little.

@@ -1433,7 +1433,7 @@
    "source": "dragon",
    "timing": "dragon",
    "body": "winged",
-   "attack_style": "winged_dive",
+   "attack_style": "fire_blast",
    "tiles_long": 2.57,
    "walk_cycle_tiles": 2.0,
    "lid_color": "#2fa868",

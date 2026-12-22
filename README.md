@@ -216,7 +216,7 @@ tools/
   toys/, packs/        The toy animals: their designs, and how they come into the game (see their READMEs)
   props/               Builds and renders the menus' toy props (cages, coins, gems, tab icons) with Blender
   make_ui_art.py       Draws the painted-wood panels, buttons and signs
-  make_fx_art.py       Draws the toy impact pictures where blows land (claws, jaws, starburst, dust, splat, twinkle)
+  make_fx_art.py       Draws the toy impact pictures where blows land (claws, jaws, starburst, dust, splat, twinkle) and the noise the fire flickers by
   make_logo.py         Makes the logo, the app icon and the splash screen
   build_web.sh         Tests and exports the web version (used by the workflow)
   fetch_web_templates.py  Downloads just Godot's web export templates

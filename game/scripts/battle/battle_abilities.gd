@@ -82,7 +82,7 @@ static func after_hit(sim: BattleSim, f: BattleSim.Fighter, t: BattleSim.Fighter
 			var share := amount * int(f.param("pct", 60)) / 100
 			var hit_any := false
 			for enemy in sim.enemies_near(f.team, t.x, t.y, tiles(f.param("radius", 1.5))):
-				if enemy != t and (not enemy.is_flying() or f.targets == "air_ground"):
+				if enemy != t and sim.reaches(f, enemy):
 					sim.deal_damage(enemy, share, f)
 					hit_any = true
 			if hit_any:

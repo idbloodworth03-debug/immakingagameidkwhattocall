@@ -1,14 +1,14 @@
 {
-  "_note": "Animal classes (every animal has one, in animals.json \"class\") and the Specialists' traits (\"trait\"). Where each class stands in an army: \"formation\"; how many animals a card brings: \"squads\". counters: extra damage (percent) one class does to another; less for a negative number (Tanks are armored: everyone but Tank Destroyers does 30% less to them). A class's targets and range override the animal's own (Ranged reach at least `range` tiles; Air flies). line: the one short line shown when you hold a card.",
+  "_note": "Animal classes (every animal has one, in animals.json \"class\") and the Specialists' traits (\"trait\"). Where each class stands in an army: \"formation\"; how many animals a card brings: \"squads\". counters: extra damage (percent) one class does to another; less for a negative number (Tanks are armored: everyone but Tank Destroyers does 30% less to them). A class's targets and range override the animal's own (Ranged reach at least `range` tiles; Air flies). targets: what a class can hit: ground (animals on the ground only), air_ground (anything) or ground_low (the ground, and fliers while they're down low). A flier is out of reach up high; when it strikes an animal on the ground it comes down, and stays low for low_seconds after each such strike. While it's low, Tank Destroyers (ground_low) can catch it; Tanks and Specialists can't. low_back: the fliers so big that the animal they last struck can hit back while they're low, whatever its class (true for every flier, or a list of builds from groups below: [\"huge\"] is the Dragon). Without it the biggest flier decided the small fights of a match's first rounds, where few animals can reach it. line: the one short line shown when you hold a card.",
   "classes": [
     {"id": "tank", "name": "Tank", "icon": "class_tank", "row": "front", "targets": "ground",
      "line": "Tough. Holds the front line."},
-    {"id": "tank_destroyer", "name": "Tank Destroyer", "icon": "class_tank_destroyer", "row": "middle", "targets": "ground",
-     "line": "Huge damage to Tanks."},
+    {"id": "tank_destroyer", "name": "Tank Destroyer", "icon": "class_tank_destroyer", "row": "middle", "targets": "ground_low",
+     "line": "Huge damage to Tanks. Catches fliers down low."},
     {"id": "ranged", "name": "Ranged", "icon": "class_ranged", "row": "back", "targets": "air_ground", "range": 7.0,
      "line": "Hits from afar. Beats Air."},
-    {"id": "air", "name": "Air", "icon": "class_air", "row": "middle", "targets": "air_ground", "flying": true,
-     "line": "Flies. Only Ranged and Air can hit it."},
+    {"id": "air", "name": "Air", "icon": "class_air", "row": "middle", "targets": "air_ground", "flying": true, "low_seconds": 1.5, "low_back": ["huge"],
+     "line": "Flies out of reach. Comes down low to strike."},
     {"id": "specialist", "name": "Specialist", "icon": "class_specialist", "row": "middle", "targets": "ground",
      "line": "Has a special trick."}
   ],
@@ -24,7 +24,8 @@
   ],
   "counters": [
     {"from": "tank_destroyer", "to": "tank", "pct": 200},
-    {"from": "ranged", "to": "air", "pct": 50},
+    {"from": "ranged", "to": "air", "pct": 20},
+    {"from": "tank_destroyer", "to": "air", "pct": 50},
     {"from": "tank", "to": "tank", "pct": -30},
     {"from": "ranged", "to": "tank", "pct": -30},
     {"from": "air", "to": "tank", "pct": -30},
@@ -40,7 +41,7 @@
     "tank": {"units": 1, "hp_pct": 150, "damage_pct": 130, "radius": 0.6, "spacing": 1.45, "line_max": 7, "leash": 1.0},
     "tank_destroyer": {"units": 2, "hp_pct": 66, "damage_pct": 66, "radius": 0.42, "spacing": 1.1, "line_max": 10, "leash": 1.4},
     "ranged": {"units": 3, "hp_pct": 35, "damage_pct": 32, "radius": 0.34, "spacing": 0.88, "line_max": 12, "leash": 0.4},
-    "air": {"units": 2, "hp_pct": 55, "damage_pct": 55, "radius": 0.4, "spacing": 1.35, "line_max": 8, "leash": 2.4},
+    "air": {"units": 2, "hp_pct": 59, "damage_pct": 59, "radius": 0.4, "spacing": 1.35, "line_max": 8, "leash": 2.4},
     "specialist": {"units": 1, "hp_pct": 140, "damage_pct": 135, "radius": 0.5, "spacing": 1.2, "line_max": 8, "leash": 1.6},
     "mythic": {"radius": 0.78, "spacing": 1.8, "leash": 1.6}
   },

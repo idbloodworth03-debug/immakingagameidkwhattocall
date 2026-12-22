@@ -71,7 +71,20 @@ class Fighter:
 	var attack_range := 700
 	var speed := 50               # thousandths of a tile per tick
 	var flying := false
-	var targets := "ground"       # "ground" or "air_ground"
+	## A flier comes down to strike an animal on the ground and stays low
+	## for low_ticks after (classes.json, its class's low_seconds): until
+	## the fight tick low_until, those quick enough to catch a low flier
+	## (targets "ground_low") can hit it.
+	var low_ticks := 0
+	var low_until := -1
+	## The animal on the ground it last struck (its uid; -1, none): while
+	## the flier is low, that one can hit back whatever its class, if the
+	## flier's class says so (classes.json low_back).
+	var low_victim := -1
+	var low_back := false
+	## What it can hit: "ground" (only animals on the ground), "ground_low"
+	## (and fliers while they're down low) or "air_ground" (anything).
+	var targets := "ground"
 	var target: Fighter = null
 	var deploy_ticks := 0
 	var alive := true
@@ -409,9 +422,40 @@ func can_target(f: Fighter, t: Fighter) -> bool:
 		return f.is_unit() and not f.is_flying()
 	if t.stealthed and t.revealed <= 0:
 		return false
-	if t.is_flying() and f.targets != "air_ground":
+	if not reaches(f, t):
 		return false
 	return not t.memory.get("burrowing", false)
+
+
+## Whether a flier is down low right now (it just struck an animal on the
+## ground): in reach of those quick enough to catch it (targets
+## "ground_low").
+func low(f: Fighter) -> bool:
+	return f.low_until > tick
+
+
+## Whether `f`'s blows can land on `t` where it is: anything on the ground;
+## a flier only for one that reaches the sky ("air_ground"), or, while the
+## flier is down low, for one that catches low fliers ("ground_low") and
+## for the animal the flier last struck (it hits back).
+func reaches(f: Fighter, t: Fighter) -> bool:
+	if not t.is_flying() or f.targets == "air_ground":
+		return true
+	return low(t) and (f.targets == "ground_low" or (t.low_back and t.low_victim == f.uid))
+
+
+## Whether `team` has animals left but not one that can reach an enemy
+## animal as things stand (ground animals under fliers up high).
+func none_can_reach(team: int) -> bool:
+	var mine := units(team)
+	var theirs := units(1 - team)
+	if mine.is_empty() or theirs.is_empty():
+		return false
+	for f in mine:
+		for t in theirs:
+			if reaches(f, t):
+				return false
+	return true
 
 
 ## Who `f` fights: the targeting rules (targeting.gd) on the open field,
@@ -845,6 +889,11 @@ func _push_apart(a: Fighter, b: Fighter, firm_a := false, firm_b := false) -> vo
 ## One blow (or shot) from `f` at `t`, carrying `pct` percent of its bite
 ## (a volley's shot carries the time since the last).
 func attack(f: Fighter, t: Fighter, pct := 100) -> void:
+	# A flier comes down for an animal on the ground, and is low for a
+	# moment after: in reach of those who catch low fliers.
+	if f.low_ticks > 0 and f.is_flying() and t.is_unit() and not t.is_flying():
+		f.low_until = tick + f.low_ticks
+		f.low_victim = t.uid
 	# Blinded by a Kraken's ink: a Ranged or Air animal can't hit.
 	if BattleStyles.blinded(self, f, t):
 		events.append({"type": "blind_miss", "uid": f.uid, "to": t.uid, "x": f.x, "y": f.y})
@@ -1051,6 +1100,17 @@ func spawn_units(team: int, card_id: String, count: int, x: int, y: int) -> Arra
 	return made
 
 
+## Whether what a flier strikes can hit it back (its class's low_back in
+## classes.json): true for every flier, or the builds it holds for (groups
+## builds: ["huge"], only the biggest fliers).
+static func _low_back(rule: Variant, card_id: String) -> bool:
+	if rule is Array or rule is String:
+		var groups: Dictionary = GameData.class_rules.get("groups", {})
+		var build := String(groups.get("builds", {}).get(GameData.plays_as(card_id), groups.get("default", "")))
+		return build == rule if rule is String else rule.has(build)
+	return bool(rule)
+
+
 func _make_unit(team: int, card: Dictionary, level: int, x: int, y: int) -> Fighter:
 	var f := Fighter.new()
 	f.uid = _next_uid
@@ -1081,6 +1141,8 @@ func _make_unit(team: int, card: Dictionary, level: int, x: int, y: int) -> Figh
 	f.style_kind = String(f.style.get("kind", ""))
 	var info: Dictionary = GameData.class_info(f.cls)
 	f.flying = bool(info.get("flying", false))
+	f.low_ticks = roundi(float(info.get("low_seconds", 0.0)) * tps) if f.flying else 0
+	f.low_back = f.flying and _low_back(info.get("low_back", false), String(card.id))
 	f.targets = String(info.get("targets", stats.targets))
 	if info.has("range"):
 		f.attack_range = maxi(f.attack_range, roundi(float(info.range) * TILE))
@@ -1175,7 +1237,13 @@ func clone() -> BattleSim:
 		copy.fighters.append(twin)
 	for twin in copy.fighters:
 		if twin.target != null:
-			twin.target = by_uid.get(twin.target.uid)
+			# (A target that has just fallen is off the field already, but
+			# its hunter still knows it this tick, and so looks for another
+			# at once: the copy must remember it as fallen too, or it would
+			# wait for its turn to look around and play on differently.)
+			if not by_uid.has(twin.target.uid):
+				by_uid[twin.target.uid] = _copy_fields(twin.target, Fighter.new())
+			twin.target = by_uid[twin.target.uid]
 	return copy
 
 

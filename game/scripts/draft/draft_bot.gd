@@ -213,25 +213,22 @@ func _star_value(index: int) -> float:
 	return value + rng.randf() * lerpf(2.0, 0.5, difficulty)
 
 
-## How much its herd needs a class right now, against the other herd:
-## Tank Destroyers when they have Tanks, Ranged when they have Air, Air when
-## they have Tank Destroyers, a Tank to shield its own Ranged. Sharper
-## opponents pay more attention.
+## How much its herd needs a class right now, against the other herd
+## (draft_rules.json "bot" needs): Tank Destroyers when they have Tanks or
+## Air, Ranged when they have Air, Air when they have Tanks and Specialists
+## (who can't hit back) but not Ranged or Tank Destroyers (who can), a Tank
+## to shield its own Ranged. Sharper opponents pay more attention.
 func _class_need(cls: String) -> float:
+	var rule: Dictionary = GameData.draft_rules.get("bot", {}).get("needs", {}).get(cls, {})
 	var theirs := _class_counts(1 - team)
 	var mine := _class_counts(team)
-	var need := 0.0
-	match cls:
-		"tank_destroyer":
-			need = 0.8 * int(theirs.get("tank", 0)) - 0.3 * int(mine.get("tank_destroyer", 0))
-		"ranged":
-			need = 1.2 * int(theirs.get("air", 0)) - 0.3 * int(mine.get("ranged", 0)) + 0.6
-		"air":
-			need = 0.8 * int(theirs.get("tank_destroyer", 0)) - 0.8 * int(theirs.get("ranged", 0)) - 0.3 * int(mine.get("air", 0))
-		"tank":
-			need = 0.7 * int(mine.get("ranged", 0)) - 0.4 * int(mine.get("tank", 0)) + 0.8
-		"specialist":
-			need = 0.8 - 0.4 * int(mine.get("specialist", 0))
+	var need := float(rule.get("base", 0.0))
+	var per_theirs: Dictionary = rule.get("theirs", {})
+	for other in per_theirs:
+		need += float(per_theirs[other]) * int(theirs.get(other, 0))
+	var per_mine: Dictionary = rule.get("mine", {})
+	for other in per_mine:
+		need += float(per_mine[other]) * int(mine.get(other, 0))
 	# The arena's ground favors some classes (terrain.json favors): fliers
 	# over a river, fighters in tall grass.
 	need += float(Terrain.favors(duel.arena_id).get(cls, 0.0)) * float(GameData.draft_rules.get("bot", {}).get("terrain", 1.5))

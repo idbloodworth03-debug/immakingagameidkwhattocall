@@ -14,6 +14,7 @@ extends Node
 ## (draft_rules.json "rarity_weights"), so 0.5 = an average offered card.
 ## RUN=n draws different fights (n = 1, 2...: separate runs to average, so
 ## random noise doesn't pass for a change; RUN=0, the default, as before).
+## TRY="..." tries out other numbers for this run only (try_numbers.gd).
 const FIGHTS := 48
 
 func _ready() -> void:
@@ -29,6 +30,9 @@ func _ready() -> void:
 	# whole roster, the ones on the way too (how it will play once they're in).
 	if OS.get_environment("POOL") == "all":
 		base_ids = all_ids.duplicate()
+	var trying := TryNumbers.apply(OS.get_environment("TRY"))
+	if trying != "":
+		print(trying)
 	for spec in OS.get_environment("SCALE").split(",", false):
 		var bits := spec.split(":")
 		var stats: Dictionary = GameData.cards[bits[0]].stats

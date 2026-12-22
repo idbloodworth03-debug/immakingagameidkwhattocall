@@ -67,7 +67,7 @@ bunch, big ones as a few.
 
 The group shares what its class's squad carries (`squads`: as much as 1
 Tank at 150% of the card's health and 130% of its bite, 2 Tank Destroyers
-at 66%, 3 Ranged at 35% and 32%, 2 Air at 55%, 1 Specialist at 140% and
+at 66%, 3 Ranged at 35% and 32%, 2 Air at 59%, 1 Specialist at 140% and
 135%), equally: two Elephants have 75% of the card's health each, four
 Turtles 37.5%. So a card is worth what it was whatever its group, and
 `tune` in the same table nudges the cards a bigger or smaller group
@@ -82,17 +82,45 @@ by class (`formation`), one block across the field:
 | Class | Place | What it does |
 |---|---|---|
 | Tank | The wall in front, shoulder to shoulder (a second line if it's long) | Tough: armored, everyone but Tank Destroyers does 30% less to it. Holds the front line |
-| Tank Destroyer | The line behind the wall | +200% damage to Tanks (and no armor in the way); charges them after the clash |
-| Ranged | The back ranks, every other line shifted half a place | Reaches at least 7 tiles; +50% damage to Air; fires in volleys |
-| Air | Hovering over the Tank Destroyers | Flies: only Ranged and Air can hit it |
+| Tank Destroyer | The line behind the wall | +200% damage to Tanks (and no armor in the way); charges them after the clash; catches fliers that are down low (+50% damage to Air) |
+| Ranged | The back ranks, every other line shifted half a place | Reaches at least 7 tiles; hits Air anywhere (+20% damage to it); fires in volleys |
+| Air | Hovering over the Tank Destroyers | Flies: up high, only Ranged and Air can hit it. It comes down to strike an animal on the ground and stays low for 1.5 s after each strike, where Tank Destroyers can bite it. The Dragon is so big that whatever it strikes can hit back |
 | Specialist | With its trait's rank, after that rank's own groups, so at its outer ends (Burrowers with the wall, the rest with the Tank Destroyers) | One trait: Burrow, Splash, Stun or Slow |
 
 Each group stands together in its line: the first in the middle, the next
 ones to its right and left in turn; a Mythic's heroes in the middle of
 their rank's first line.
 
-Counters: Tank Destroyers beat Tanks, Tanks protect Ranged, Ranged beat Air,
-Air beats Tank Destroyers (they can't hit back), and Specialists disrupt.
+Counters: every class beats two and loses to two. Tank Destroyers beat
+Tanks and Air (they catch a flier that has come down to strike), Ranged
+beat Air, Tanks beat Ranged and Specialists, Air beats Tanks and
+Specialists (they can't reach it), and Specialists beat Tank Destroyers
+and Ranged.
+
+**Low fliers** (`low_seconds`, `low_back` and `targets` in `classes.json`).
+A flier is out of reach up high. To strike an animal on the ground it comes
+down, and it stays low for 1.5 seconds after every such strike (you see it
+drop). While it's low, a class whose `targets` is `ground_low` can hit it:
+the Tank Destroyers. Tanks and Specialists (`ground`) can't; Ranged and
+Air (`air_ground`) always can. So Air keeps the first strike, and a flier
+that goes after Ranged or Tanks is safe from them, but not from the Tank
+Destroyers next to them.
+
+The biggest flier is the exception (`low_back`: the builds it holds for,
+`["huge"]`, the Dragon): while a Dragon is low, the animal it last struck
+can hit back, whatever its class. A Tank it burns swats it; the Tank next
+to that one still can't.
+
+Why both rules: until December 2026 nothing on the ground could ever hit
+a flier. Armies of Air won 75% of their fights against the other classes
+(the class report below), and in drafted matches the herd with more Air
+won 74% of the rounds. The first was every flier; the second turned out to
+be one card. A match's first rounds are small herds of each player's best
+cards, mostly Tanks and Specialists, and a Dragon among them could be hit
+by almost nothing: in rounds 1 to 3 the herd with more Air won 85%, and
+from round 4 on, with bigger herds, about half. Letting every flier's prey
+hit back fixed that but broke the small fliers (a group of six owls falls
+to a Tank's swats; armies of Air won 12%), so only the Dragon's prey does.
 
 Specialist traits: **Burrow** (lines up on the wall's flank, digs in as the
 march starts, travels underground and pops up behind the enemy's last row),
@@ -320,24 +348,41 @@ Deck size is `deck_size` in
 and army size, options, tools, stars), `game/data/classes.json` (counters,
 squads, formation, traits) and `game/data/battle_rules.json` "army" (the
 march, volleys, clash, charge, and `damage_pct`: how hard every army animal
-bites, which sets how long fights take). Three bot-vs-bot reports:
+bites, which sets how long fights take). Four bot-vs-bot reports (`TRY=`
+tries other numbers in any of them without touching the data:
+`tests/try_numbers.gd`):
 
 - `tests/draft_report.tscn`: whole matches. A run of 100: about 5 rounds a
-  match, fights about 26 seconds (the first 3.6 the march), 98% end in a
-  wipe-out, about 16 animals on the field per fight (46 at most). Each
-  class wins 49% to 52% of the fights its armies are in.
+  match, fights about 26 seconds, 95% end in a wipe-out, about 19 animals a
+  side per fight (80 on the field at most). Each class wins 49% to 51% of
+  the fights its herds are in. It also counts the fights one herd had more
+  cards of a class than the other, in rounds 1 to 3 and later: the herd
+  with more Air wins 60% of the first and 39% of the later ones (before
+  the low-flier rules: 81% of the first, 74% of them all). And the fights
+  the loser spent a second or more with animals left but none that could
+  reach an enemy: 5% (16% before). `ROUNDS=3` plays only the first rounds.
 - `tests/class_report.tscn`: armies of one class against another (4 cards
-  each). Tank Destroyers beat Tanks 70%; Tanks beat Ranged; Ranged beat
-  Tank Destroyers and Air; Air beats every army that has no Ranged or Air
-  (nothing else can reach it). Ranged average 31% across the classes, so
-  they're no army-winner alone.
-- `tests/power_report.tscn`: each animal's power (see ROSTER.md). Every
-  rarity lands within about 0.03 of its target, Specialists a little above
-  their rarity and Mythics above Legendaries.
+  each, 60 fights a pair). Every class beats two and loses to two: Tank
+  Destroyers beat Tanks 95% and Air 80%; Ranged beat Air 88% and Tank
+  Destroyers 60%; Tanks beat Ranged 100% and Specialists 75%; Air beats
+  Tanks and Specialists 100% (they can't reach it, a Dragon aside);
+  Specialists beat Tank Destroyers 98% and Ranged 97%. Across the classes:
+  Air 58%, Specialists 55%, Tank Destroyers 54%, Tanks 45%, Ranged 38%
+  (they're no army-winner alone). Before the low-flier rules Air won 75%
+  (everything but Ranged 100%) and Tank Destroyers 40%. `ONLY=air` runs one
+  class's pairs and `DETAIL=1` prints every fight. Armies of one class are
+  a test of the counters, not of how matches go: for that, the draft
+  report.
+- `tests/herd_report.tscn`: two random herds of 3, 6 or 9 cards, and how
+  often the one with more cards of a class wins. A class can be fair in
+  big herds and decide the small ones (or the other way round).
+- `tests/power_report.tscn`: each animal's power (see ROSTER.md, which
+  also says which cards are off their targets today). `TRY=` works here
+  too.
 
 To tune the classes the squad shares were set first (Tanks 150% health and
 130% bite with armor against everyone but Tank Destroyers, which do +200% to
-them; Tank Destroyers 2 x 66%; Ranged 3 x 35% / 32%; Air 2 x 55%;
+them; Tank Destroyers 2 x 66%; Ranged 3 x 35% / 32%; Air 2 x 59%;
 Specialists 140% / 135%), then each animal's own health and bite. Since
 every card became a group sized by its animal's build (November 2026), a
 card's animals share those same totals, and `groups.tune` in
@@ -714,7 +759,9 @@ check (`crowd` in `feel.json`). From 24 animals on the field:
   Dragon's venom hop is free of the commit time (hopping on is its whole
   ability). A fighter only turns on a threat, or a closer enemy, with a
   free engagement slot.
-- Only Ranged and Air can hit Air.
+- Up high, only Ranged and Air can hit Air; Tank Destroyers can while it's
+  down low after a strike at the ground, and so can whatever a Dragon last
+  struck (Low fliers, above).
 - Melee range is 0.7 tiles. Speeds: Slow 0.75, Medium 1, Fast 1.5 and Very fast 2 tiles per second.
 
 **Attack styles.** Every animal also fights in its own way, fitting the
@@ -814,7 +861,9 @@ in a little fight (with a Slow button).
   - **California Condor**, "Grows stronger with every nearby fall.": every
     animal that falls within 5 tiles sends a wisp into it, and it grows and
     bites 8% harder (up to 8 times).
-  - **Dragon**, "Fire-breath runs leave a burning line.": every 6 s it flies
+  - **Dragon**, "Fire runs scatter foes. Its prey hits back.": it flies low
+    enough that the animal it last struck can hit back (Low fliers). Every
+    6 s it flies
     a run over the nearest ground enemy, breathing fire, and leaves a
     5-tile line of fire burning for 3 s (30% of its bite a second to anyone
     on the ground in it). An enemy that touches the fire panics for 1 s: a
@@ -982,9 +1031,10 @@ Draft Duel through the same calls as a person, so it follows the same rules:
 
 - **Picks:** it scores each option and each possible star (`bot` in
   `draft_rules.json`). Every pick costs the same, so what counts most is what
-  its herd needs against yours: Tank Destroyers against your Tanks, Ranged
-  against your Air, Air against your Tank Destroyers, a Tank to shield its own
-  Ranged, and classes it doesn't have yet. An animal's power only tips the
+  its herd needs against yours (`bot` `needs` in `draft_rules.json`): Tank
+  Destroyers against your Tanks and Air, Ranged against your Air, Air against
+  your Tanks and Specialists but not into your Ranged or Tank Destroyers, a
+  Tank to shield its own Ranged, and classes it doesn't have yet. An animal's power only tips the
   balance, and tools are worth more once its herd is big. It goes by your herd
   as it was when the round's picking started, as you do: it can't see your new
   picks either. Starters favor a spread of classes, and a little luck plays a

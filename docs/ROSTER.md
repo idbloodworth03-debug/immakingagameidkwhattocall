@@ -20,9 +20,21 @@ runs of 96 fights each, averaged; about plus or minus 0.04). The targets
 are 0.46 for Common, 0.54 for Rare, 0.64 for Epic, 0.75 for Legendary and
 0.84 for Mythic (raised from 0.80 when the Mythics' abilities were made
 stronger, so a Mythic is clearly the best card on the field), with
-Specialists (elites) a little above their rarity. The averages: Common
-0.46, Rare 0.54, Epic 0.64, Legendary 0.75, Mythic 0.83; every card is
-within 0.05 of its target (the Peregrine Falcon the furthest, 0.04 above).
+Specialists (elites) a little above their rarity.
+
+The table was last measured in December 2026, with the low-flier rules
+(Tank Destroyers catch a flier that has come down to strike, and what a
+Dragon strikes can hit back: see Low fliers in GAME_DESIGN.md). The Air and Tank Destroyer cards were re-tuned
+for that rule and all 13 are within 0.05 of their targets. The averages:
+Common 0.48, Rare 0.53, Epic 0.64, Legendary 0.81, Mythic 0.88. The other
+classes have not had a balance pass since the fight's rules last changed
+under them, and 16 of their cards are further than 0.05 from their targets
+(the Snapping Turtle 0.12 under, the Brown Bear and the Pygmy Three-toed
+Sloth 0.11 over; the Legendary and Mythic Specialists run high). Most of
+that was there before the low-flier rules (the same report on the game
+before them: Turtle 0.33, Skunk 0.57, Sloth 0.86); the rules and their re-tune
+moved the Tanks and a few Specialists up by about 0.04. They need a pass
+of their own.
 
 **Starting cards** (a new player's collection and first deck): Brown Bear,
 Snapping Turtle, Wolf Pack, Wild Boar, Gray Squirrel, Striped Skunk,
@@ -32,41 +44,41 @@ Peregrine Falcon, Red Fox and the Net.
 
 | Animal | Class | In the army | Rarity | Found in | Power |
 |---|---|---|---|---|---|
-| Brown Bear | Tank | The wall | Common (LC) | 4. Whispering Woods | 0.47 |
-| Snapping Turtle | Tank | The wall | Common (LC) | 5. Misty Marsh | 0.46 |
-| Giant Panda | Tank | The wall | Rare (VU) | 10. Cloudpeak Mountains | 0.53 |
+| Brown Bear | Tank | The wall | Common (LC) | 4. Whispering Woods | 0.57 |
+| Snapping Turtle | Tank | The wall | Common (LC) | 5. Misty Marsh | 0.34 |
+| Giant Panda | Tank | The wall | Rare (VU) | 10. Cloudpeak Mountains | 0.48 |
 | Hippopotamus | Tank | The wall | Rare (VU) | 5. Misty Marsh | 0.54 |
-| Asian Elephant | Tank | The wall | Epic (EN) | 9. Emerald Jungle | 0.65 |
-| Black Rhino | Tank | The wall | Legendary (CR) | 12. Last Sanctuary | 0.74 |
-| Yeti | Tank | The wall | Mythic | 8. Frozen Tundra | 0.81 |
-| Honey Badger | Tank Destroyer | Behind the wall | Common (LC) | 6. Sunbaked Savanna | 0.48 |
-| Wild Boar | Tank Destroyer | Behind the wall | Common (LC) | 2. City Park | 0.42 |
-| Wolf Pack | Tank Destroyer | Behind the wall | Common (LC) | 4. Whispering Woods | 0.45 |
-| Lion | Tank Destroyer | Behind the wall | Rare (VU) | 6. Sunbaked Savanna | 0.55 |
-| Komodo Dragon | Tank Destroyer | Behind the wall | Epic (EN) | 11. Coral Coast | 0.66 |
-| Tiger | Tank Destroyer | Behind the wall | Epic (EN) | 8. Frozen Tundra | 0.65 |
-| Cerberus | Tank Destroyer | Behind the wall | Mythic | 12. Last Sanctuary | 0.83 |
-| Gray Squirrel | Ranged | The back ranks | Common (LC) | 1. Rescue Center | 0.42 |
-| Raccoon | Ranged | The back ranks | Common (LC) | 1. Rescue Center | 0.46 |
-| Striped Skunk | Ranged | The back ranks | Common (LC) | 2. City Park | 0.42 |
-| King Cobra | Ranged | The back ranks | Rare (VU) | 9. Emerald Jungle | 0.57 |
-| Wild Bactrian Camel | Ranged | The back ranks | Epic (EN) | 7. Red Rock Canyon | 0.62 |
-| Sumatran Orangutan | Ranged | The back ranks | Legendary (CR) | 12. Last Sanctuary | 0.77 |
-| Unicorn | Ranged | The back ranks | Mythic | 4. Whispering Woods | 0.81 |
-| Barn Owl | Air | Over the Tank Destroyers | Common (LC) | 3. Prairie Fields | 0.46 |
-| Peregrine Falcon | Air | Over the Tank Destroyers | Common (LC) | 1. Rescue Center | 0.50 |
-| Harpy Eagle | Air | Over the Tank Destroyers | Rare (VU) | 3. Prairie Fields | 0.52 |
-| Hyacinth Macaw | Air | Over the Tank Destroyers | Rare (VU) | 9. Emerald Jungle | 0.53 |
-| California Condor | Air | Over the Tank Destroyers | Legendary (CR) | 7. Red Rock Canyon | 0.73 |
-| Dragon | Air | Over the Tank Destroyers | Mythic | 10. Cloudpeak Mountains | 0.83 |
-| Electric Eel | Specialist (Stun) | On the Tank Destroyers' flank | Common (LC) | 5. Misty Marsh | 0.47 |
+| Asian Elephant | Tank | The wall | Epic (EN) | 9. Emerald Jungle | 0.71 |
+| Black Rhino | Tank | The wall | Legendary (CR) | 12. Last Sanctuary | 0.76 |
+| Yeti | Tank | The wall | Mythic | 8. Frozen Tundra | 0.91 |
+| Honey Badger | Tank Destroyer | Behind the wall | Common (LC) | 6. Sunbaked Savanna | 0.45 |
+| Wild Boar | Tank Destroyer | Behind the wall | Common (LC) | 2. City Park | 0.50 |
+| Wolf Pack | Tank Destroyer | Behind the wall | Common (LC) | 4. Whispering Woods | 0.44 |
+| Lion | Tank Destroyer | Behind the wall | Rare (VU) | 6. Sunbaked Savanna | 0.54 |
+| Komodo Dragon | Tank Destroyer | Behind the wall | Epic (EN) | 11. Coral Coast | 0.63 |
+| Tiger | Tank Destroyer | Behind the wall | Epic (EN) | 8. Frozen Tundra | 0.62 |
+| Cerberus | Tank Destroyer | Behind the wall | Mythic | 12. Last Sanctuary | 0.86 |
+| Gray Squirrel | Ranged | The back ranks | Common (LC) | 1. Rescue Center | 0.40 |
+| Raccoon | Ranged | The back ranks | Common (LC) | 1. Rescue Center | 0.52 |
+| Striped Skunk | Ranged | The back ranks | Common (LC) | 2. City Park | 0.52 |
+| King Cobra | Ranged | The back ranks | Rare (VU) | 9. Emerald Jungle | 0.62 |
+| Wild Bactrian Camel | Ranged | The back ranks | Epic (EN) | 7. Red Rock Canyon | 0.57 |
+| Sumatran Orangutan | Ranged | The back ranks | Legendary (CR) | 12. Last Sanctuary | 0.81 |
+| Unicorn | Ranged | The back ranks | Mythic | 4. Whispering Woods | 0.88 |
+| Barn Owl | Air | Over the Tank Destroyers | Common (LC) | 3. Prairie Fields | 0.44 |
+| Peregrine Falcon | Air | Over the Tank Destroyers | Common (LC) | 1. Rescue Center | 0.46 |
+| Harpy Eagle | Air | Over the Tank Destroyers | Rare (VU) | 3. Prairie Fields | 0.53 |
+| Hyacinth Macaw | Air | Over the Tank Destroyers | Rare (VU) | 9. Emerald Jungle | 0.49 |
+| California Condor | Air | Over the Tank Destroyers | Legendary (CR) | 7. Red Rock Canyon | 0.77 |
+| Dragon | Air | Over the Tank Destroyers | Mythic | 10. Cloudpeak Mountains | 0.81 |
+| Electric Eel | Specialist (Stun) | On the Tank Destroyers' flank | Common (LC) | 5. Misty Marsh | 0.55 |
 | Harbor Seal | Specialist (Splash) | On the Tank Destroyers' flank | Common (LC) | 11. Coral Coast | 0.49 |
-| Red Fox | Specialist (Burrow) | On the wall's flank (then underground) | Common (LC) | 1. Rescue Center | 0.49 |
-| Mountain Gorilla | Specialist (Stun) | On the Tank Destroyers' flank | Epic (EN) | 10. Cloudpeak Mountains | 0.62 |
-| Red Panda | Specialist (Slow) | On the Tank Destroyers' flank | Epic (EN) | 10. Cloudpeak Mountains | 0.67 |
-| Pygmy Three-toed Sloth | Specialist (Slow) | On the Tank Destroyers' flank | Legendary (CR) | 12. Last Sanctuary | 0.77 |
-| Sunda Pangolin | Specialist (Burrow) | On the wall's flank (then underground) | Legendary (CR) | 9. Emerald Jungle | 0.74 |
-| Kraken | Specialist (Splash) | On the Tank Destroyers' flank | Mythic | 11. Coral Coast | 0.87 |
+| Red Fox | Specialist (Burrow) | On the wall's flank (then underground) | Common (LC) | 1. Rescue Center | 0.53 |
+| Mountain Gorilla | Specialist (Stun) | On the Tank Destroyers' flank | Epic (EN) | 10. Cloudpeak Mountains | 0.67 |
+| Red Panda | Specialist (Slow) | On the Tank Destroyers' flank | Epic (EN) | 10. Cloudpeak Mountains | 0.66 |
+| Pygmy Three-toed Sloth | Specialist (Slow) | On the Tank Destroyers' flank | Legendary (CR) | 12. Last Sanctuary | 0.86 |
+| Sunda Pangolin | Specialist (Burrow) | On the wall's flank (then underground) | Legendary (CR) | 9. Emerald Jungle | 0.85 |
+| Kraken | Specialist (Splash) | On the Tank Destroyers' flank | Mythic | 11. Coral Coast | 0.94 |
 
 13 Common, 6 Rare, 6 Epic, 5 Legendary and 5 Mythic. Every arena unlocks at least one animal; the Tiger moved to Frozen Tundra and the Harpy Eagle to Prairie Fields to fill gaps left by the cut.
 

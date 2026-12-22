@@ -4,7 +4,7 @@ extends VBoxContainer
 ## line, stats at its current level, habitat and conservation status, plus
 ## the Upgrade button. Works for Ranger tools too. Shown inside a Modal.
 
-const TARGET_NAMES := {"ground": "Ground", "air_ground": "Air & Ground"}
+const TARGET_NAMES := {"ground": "Ground", "ground_low": "Low & Ground", "air_ground": "Air & Ground"}
 const SPEED_NAMES := {"slow": "Slow", "medium": "Medium", "fast": "Fast", "very_fast": "Very fast"}
 
 var animal_id := ""
@@ -89,11 +89,14 @@ func _build() -> void:
 		_add_stat(grid, "Hit speed", "%.1fs" % float(stats.hit_speed))
 		_add_stat(grid, "Speed", SPEED_NAMES.get(stats.speed, stats.speed))
 		_add_stat(grid, "Range", "Melee" if float(stats.range) <= 1.0 else "%s tiles" % str(stats.range))
-		_add_stat(grid, "Targets", TARGET_NAMES.get(stats.targets, stats.targets))
+		# (Its class decides what it can hit: classes.json targets.)
+		var targets := String(GameData.class_info(GameData.class_of(String(animal.id))).get("targets", stats.targets))
+		_add_stat(grid, "Targets", TARGET_NAMES.get(targets, targets))
 		# How many animals one card brings into a fight (its class's squad).
 		_add_stat(grid, "Group", "x%d" % DraftMatch.squad_units(String(animal.id)))
 
-	# What it does, in a line: its class (and trait), or the tool's effect.
+	# What it does: its class (and trait) with the class's job in a line and
+	# its own attack style in another, or the tool's effect.
 	var what := UIKit.well(16)
 	add_child(what)
 	var what_row := UIKit.hbox(12)
@@ -108,6 +111,10 @@ func _build() -> void:
 		var trait_id := GameData.trait_of(animal_id)
 		var title_text := String(cls.name) + (" · " + String(GameData.traits[trait_id].name) if trait_id != "" else "")
 		words.add_child(UIKit.label(title_text, 26, Color(String(cls.color)).lightened(0.35)))
+		# What its class does (a Specialist: its trait), then its own trick.
+		var job := String(GameData.traits[trait_id].get("line", "")) if trait_id != "" else String(cls.get("line", ""))
+		if job != "" and job != GameData.card_line(animal_id):
+			words.add_child(UIKit.paragraph(job, 19, UIKit.TEXT_DIM))
 		words.add_child(UIKit.paragraph(GameData.card_line(animal_id), 20, UIKit.TEXT))
 		what_row.add_child(words)
 		var habitat: Dictionary = GameData.habitats.get(String(animal.get("habitat", "")), {})

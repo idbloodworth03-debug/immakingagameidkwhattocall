@@ -48,7 +48,7 @@
   "star_bonus_pct": 60,
   "fight_seconds": 40,
   "bot": {
-    "_note": "How the computer opponent weighs a pick (scripts/draft/draft_bot.gd): a new animal starts at new_animal, another squad of one it has at squad, an upgrade at star (plus star_per_squad for each squad after the first), a tool at tool (plus tool_per_animal for each animal in its herd, at most 2; tool_swap when its belt is full). A card's power (its cost in animals.json, from 2 to 8) adds power per point above an ordinary 4.5. A class its herd doesn't have yet adds new_class; counters against your herd add up to 4 more, and the arena's ground (terrain.json favors) terrain times its favor for that class. A Rival's style and some luck do the rest. A rival's deck has deck_favorite cards of its favorite class, at least one of every other class, and the rest its strongest picks; it leans to the classes the arena's ground favors (deck_terrain times their favor).",
+    "_note": "How the computer opponent weighs a pick (scripts/draft/draft_bot.gd): a new animal starts at new_animal, another squad of one it has at squad, an upgrade at star (plus star_per_squad for each squad after the first), a tool at tool (plus tool_per_animal for each animal in its herd, at most 2; tool_swap when its belt is full). A card's power (its cost in animals.json, from 2 to 8) adds power per point above an ordinary 4.5. A class its herd doesn't have yet adds new_class; counters against your herd add up to 4 more, and the arena's ground (terrain.json favors) terrain times its favor for that class. A Rival's style and some luck do the rest. A rival's deck has deck_favorite cards of its favorite class, at least one of every other class, and the rest its strongest picks; it leans to the classes the arena's ground favors (deck_terrain times their favor). needs: what each class is worth against your herd.",
     "deck_favorite": 3,
     "new_animal": 5.0,
     "star": 4.0,
@@ -60,7 +60,15 @@
     "power": 0.6,
     "new_class": 1.5,
     "terrain": 1.5,
-    "deck_terrain": 2.0
+    "deck_terrain": 2.0,
+    "needs": {
+      "_note": "How much the computer's herd needs each class against yours (the counters, scripts/draft/draft_bot.gd): base, plus `theirs` for every squad of that class in your herd, plus `mine` for every squad in its own. Tank Destroyers answer Tanks and Air, Ranged answer Air, Air is for herds that can't hit it back (Tanks, Specialists) and not for ones that can (Ranged, Tank Destroyers), a Tank shields its own Ranged.",
+      "tank_destroyer": {"base": 0.0, "theirs": {"tank": 0.8, "air": 0.6}, "mine": {"tank_destroyer": -0.3}},
+      "ranged": {"base": 0.6, "theirs": {"air": 1.2}, "mine": {"ranged": -0.3}},
+      "air": {"base": 0.0, "theirs": {"tank": 0.3, "specialist": 0.3, "ranged": -0.8, "tank_destroyer": -0.6}, "mine": {"air": -0.3}},
+      "tank": {"base": 0.8, "mine": {"ranged": 0.7, "tank": -0.4}},
+      "specialist": {"base": 0.8, "mine": {"specialist": -0.4}}
+    }
   },
   "field": {
     "_note": "The field: width_tiles across and height_tiles long at its smallest (scale 1; a small field keeps the armies close and big on the screen). It grows for big herds, keeping its shape, when an army's lines wouldn't fit otherwise (battle_rules.json \"army\" start_gap from the middle and edge from the back; its longest line across the field), up to max_scale, and the camera zooms out to show it: max_scale is its zoom limit, so animals stay readable on a phone. The arena pictures (tools/creatures/arena.py) and the life round them (arena_life.json) are made for the smallest field.",

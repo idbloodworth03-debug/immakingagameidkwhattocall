@@ -234,6 +234,41 @@ func test_same_armies_same_fight() -> void:
 	check_eq(copy.checksum(), a.sim.checksum(), "a copy plays on the same")
 
 
+## A copy made at any moment plays on the same: also in the very tick an
+## animal's target has fallen (it's off the field, but its hunter still
+## knows it, and looks for another at once).
+func test_a_copy_at_any_moment_plays_on_the_same() -> void:
+	var a := _sample()
+	var copies := []
+	var guard := 0
+	while a.phase == "fight" and guard < 400:
+		a.step()
+		guard += 1
+		if a.phase == "fight" and a.sim.fighters.any(func(f): return f.target != null and not f.target.alive):
+			copies.append([a.sim.clone(), a.sim.clone()])
+			if copies.size() >= 3:
+				break
+	check(copies.size() > 0, "some hunter's target fell during the fight")
+	for pair in copies:
+		for i in 60:
+			pair[0].step()
+			pair[1].step()
+		check_eq(pair[1].checksum(), pair[0].checksum(), "two copies of the same moment agree")
+	# And a copy agrees with the fight it was copied from.
+	var b := _sample()
+	guard = 0
+	while b.phase == "fight" and guard < 400:
+		b.step()
+		guard += 1
+		if b.sim.fighters.any(func(f): return f.target != null and not f.target.alive):
+			break
+	var twin := b.sim.clone()
+	for i in 60:
+		b.sim.step()
+		twin.step()
+	check_eq(twin.checksum(), b.sim.checksum(), "a copy made as a target fell plays on the same")
+
+
 # --- All-out war: nobody waits -------------------------------------------------
 
 ## The feel report's idle check without the screen: of the time animals are

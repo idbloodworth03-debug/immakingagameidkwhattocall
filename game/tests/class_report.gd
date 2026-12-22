@@ -11,12 +11,18 @@ extends Node
 ## From the repository root:
 ##   godot --headless --path game res://tests/class_report.tscn
 ## FIGHTS (default 30), CARDS (default 4); ARENA=<id> fights on that
-## arena's ground (terrain.json); OUT=file saves the report.
+## arena's ground (terrain.json); OUT=file saves the report. ONLY=class,class
+## fights just the pairs with one of those classes in them (a quick look at
+## one class while tuning it; the others' averages are then of those pairs).
+## TRY="..." tries out other numbers for this run only (try_numbers.gd).
+## DETAIL=1 also prints every fight: the armies, who won, how long it took
+## and how much of each army was left (herd value, in power points).
 
 func _ready() -> void:
 	var fights := int(OS.get_environment("FIGHTS")) if OS.get_environment("FIGHTS") != "" else 30
 	var cards := int(OS.get_environment("CARDS")) if OS.get_environment("CARDS") != "" else 4
 	var arena := OS.get_environment("ARENA")
+	var trying := TryNumbers.apply(OS.get_environment("TRY"))
 	var by_class := {}
 	for id in GameData.card_order:
 		if not GameData.is_tool(id):
@@ -40,6 +46,7 @@ func _ready() -> void:
 				return id
 		return ids[-1]
 	var classes: Array = GameData.class_order
+	var only := OS.get_environment("ONLY").split(",", false)
 	var rate := {}
 	var seconds := 0.0
 	var count := 0
@@ -47,6 +54,8 @@ func _ready() -> void:
 		for j in range(i + 1, classes.size()):
 			var a: String = classes[i]
 			var b: String = classes[j]
+			if not only.is_empty() and not only.has(a) and not only.has(b):
+				continue
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash(a + b)
 			var won := 0.0
@@ -78,11 +87,20 @@ func _ready() -> void:
 				count += 1
 				var w := int(m.last_round.winner)
 				var a_side := 1 if swap else 0
+				if OS.get_environment("DETAIL") != "":
+					var names := func(army: Array) -> String:
+						return ", ".join(army.map(func(entry): return "%s x%d" % [entry.id, entry.squads]))
+					print("%s [%s] vs %s [%s]: %s in %.1f s, left %.1f vs %.1f" % [
+						a, names.call(armies[0]), b, names.call(armies[1]),
+						"draw" if w < 0 else (a if w == a_side else b), float(m.fight_tick) / m.sim.tps,
+						m.sim.herd_value(a_side) / 1000.0, m.sim.herd_value(1 - a_side) / 1000.0])
 				won += 1.0 if w == a_side else (0.5 if w < 0 else 0.0)
 			rate["%s/%s" % [a, b]] = won / fights
 			rate["%s/%s" % [b, a]] = 1.0 - won / fights
 	var lines := ["Class report%s: %d fights a pair, %d cards an army, %.1f s a fight on average" % [
 		" on " + arena if arena != "" else "", fights, cards, seconds / maxf(1, count)]]
+	if trying != "":
+		lines.append(trying)
 	var head := "%-16s" % "wins vs"
 	for b in classes:
 		head += "%-10s" % String(b).substr(0, 9)
@@ -90,13 +108,15 @@ func _ready() -> void:
 	for a in classes:
 		var row := "%-16s" % a
 		var sum := 0.0
+		var fought := 0
 		for b in classes:
-			if a == b:
+			if a == b or not rate.has("%s/%s" % [a, b]):
 				row += "%-10s" % "-"
 			else:
 				row += "%-10s" % ("%d%%" % roundi(100.0 * float(rate["%s/%s" % [a, b]])))
 				sum += float(rate["%s/%s" % [a, b]])
-		row += "  average %d%%" % roundi(100.0 * sum / (classes.size() - 1))
+				fought += 1
+		row += "  average %d%%" % roundi(100.0 * sum / maxi(1, fought))
 		lines.append(row)
 	for line in lines:
 		print(line)

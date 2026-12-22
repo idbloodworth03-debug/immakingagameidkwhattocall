@@ -498,6 +498,18 @@ func validate() -> Array:
 	for info in classes.values() + traits.values():
 		if not art.get("ui", {}).has(info.get("icon", "")):
 			problems.append("classes: %s's icon '%s' isn't in art.json" % [info.id, info.get("icon")])
+	for info in classes.values():
+		if not ["ground", "ground_low", "air_ground"].has(info.get("targets", "")):
+			problems.append("classes: %s's targets must be 'ground', 'ground_low' (and fliers down low) or 'air_ground'" % info.id)
+		if bool(info.get("flying", false)) and float(info.get("low_seconds", 0.0)) < 0.0:
+			problems.append("classes: %s's low_seconds can't be negative" % info.id)
+		var low_back: Variant = info.get("low_back", false)
+		if low_back is Array:
+			for build in low_back:
+				if not class_rules.get("groups", {}).get("by_build", {}).has(build):
+					problems.append("classes: %s's low_back names a build that isn't in groups by_build: %s" % [info.id, build])
+		elif not low_back is bool:
+			problems.append("classes: %s's low_back must be true, false or a list of builds" % info.id)
 	if int(draft_rules.get("wins_needed", 0)) <= 0 or int(draft_rules.get("max_rounds", 0)) < int(draft_rules.get("wins_needed", 0)) * 2 - 1:
 		problems.append("draft_rules: wins_needed must be above zero and max_rounds at least 2 x wins_needed - 1")
 

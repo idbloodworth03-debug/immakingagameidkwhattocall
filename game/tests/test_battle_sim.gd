@@ -151,7 +151,7 @@ func test_every_animal_has_a_class() -> void:
 		check((card.get("class", "") == "specialist") == GameData.traits.has(card.get("trait", "")), "%s: Specialists, and only they, have a trait" % card.id)
 
 
-func test_air_is_hit_only_by_ranged_and_air() -> void:
+func test_air_up_high_is_hit_only_by_ranged_and_air() -> void:
 	var sim := _sim()
 	var falcon: BattleSim.Fighter = sim.spawn(1, "peregrine_falcon", 8 * T, 5 * T)[0]
 	var tank: BattleSim.Fighter = sim.spawn(0, "brown_bear", 8 * T, 15 * T)[0]
@@ -162,6 +162,99 @@ func test_air_is_hit_only_by_ranged_and_air() -> void:
 	check(not sim.can_target(tank, falcon) and not sim.can_target(destroyer, falcon), "Tanks and Tank Destroyers can't reach it")
 	check(sim.can_target(ranged, falcon) and sim.can_target(air, falcon), "Ranged and Air can")
 	check(ranged.attack_range >= roundi(float(GameData.class_info("ranged").range) * T), "Ranged reach far, even a Raccoon")
+
+
+## A flier comes down to strike an animal on the ground and is low for a
+## moment after (classes.json air low_seconds): Tank Destroyers catch it
+## then; Tanks and Specialists still can't.
+func test_a_flier_is_low_after_striking_at_the_ground() -> void:
+	var sim := _sim()
+	var owl: BattleSim.Fighter = sim.spawn(1, "barn_owl", 8 * T, 9 * T)[0]
+	var bear: BattleSim.Fighter = sim.spawn(0, "brown_bear", 8 * T, 10 * T)[0]
+	var lion: BattleSim.Fighter = sim.spawn(0, "lion", 7 * T, 10 * T)[0]
+	var seal: BattleSim.Fighter = sim.spawn(0, "harbor_seal", 9 * T, 10 * T)[0]
+	var condor: BattleSim.Fighter = sim.spawn(0, "california_condor", 10 * T, 10 * T)[0]
+	check_eq(lion.targets, "ground_low", "Tank Destroyers catch low fliers")
+	check_eq(owl.low_ticks, roundi(float(GameData.class_info("air").low_seconds) * sim.tps), "how long a flier stays low is its class's low_seconds")
+	check(owl.low_ticks > 0, "which is some time")
+	check(not sim.low(owl) and not sim.can_target(lion, owl), "up high, a lion can't reach an owl")
+	sim.attack(owl, condor)
+	check(not sim.low(owl), "striking another flier doesn't bring it down")
+	sim.attack(owl, bear)
+	check(sim.low(owl), "striking a bear does")
+	check(owl.is_flying(), "(it still flies: over rocks and other animals)")
+	check(sim.can_target(lion, owl), "now the lion can catch it")
+	check(not sim.can_target(bear, owl), "a Tank still can't")
+	check(not sim.can_target(seal, owl), "nor a Specialist")
+	sim.tick += owl.low_ticks - 1
+	check(sim.low(owl) and sim.can_target(lion, owl), "until the moment has passed")
+	sim.tick += 1
+	check(not sim.low(owl) and not sim.can_target(lion, owl), "then it's back up, out of reach")
+
+
+## So a flier fighting Tank Destroyers gets bitten back, and one fighting
+## Tanks doesn't.
+func test_tank_destroyers_bite_back_at_fliers() -> void:
+	for id in ["lion", "brown_bear"]:
+		var sim := _sim()
+		var owl: BattleSim.Fighter = _ready_now(sim.spawn(1, "barn_owl", 8 * T, 8 * T))[0]
+		var other: BattleSim.Fighter = _ready_now(sim.spawn(0, id, 8 * T, 11 * T))[0]
+		var guard := 0
+		while owl.alive and other.alive and guard < 12 * sim.tps:
+			sim.step()
+			guard += 1
+		check(other.hp < other.max_hp, "the owl strikes the %s" % id)
+		if id == "lion":
+			check(owl.hp < owl.max_hp, "and the lion bites back")
+		else:
+			check_eq(owl.hp, owl.max_hp, "and the bear can't touch it")
+
+
+## The biggest flier (classes.json air low_back: the Dragon) flies low
+## enough for the animal it strikes to hit back, whatever its class.
+func test_what_the_biggest_flier_strikes_can_hit_back() -> void:
+	var sim := _sim()
+	var dragon: BattleSim.Fighter = sim.spawn(1, "dragon", 8 * T, 9 * T)[0]
+	var owl: BattleSim.Fighter = sim.spawn(1, "barn_owl", 6 * T, 9 * T)[0]
+	var bear: BattleSim.Fighter = sim.spawn(0, "brown_bear", 8 * T, 10 * T)[0]
+	var seal: BattleSim.Fighter = sim.spawn(0, "harbor_seal", 9 * T, 10 * T)[0]
+	check(dragon.low_back and not owl.low_back, "only the biggest fliers")
+	check(not sim.can_target(bear, dragon), "up high, a bear can't reach a dragon")
+	sim.attack(dragon, bear)
+	check(sim.can_target(bear, dragon), "the bear it struck can hit back")
+	check(not sim.can_target(seal, dragon), "a Specialist it didn't strike can't")
+	sim.attack(dragon, seal)
+	check(sim.can_target(seal, dragon) and not sim.can_target(bear, dragon), "it's the last one it struck")
+	sim.tick += dragon.low_ticks
+	check(not sim.can_target(seal, dragon), "until it's back up")
+	sim.attack(owl, bear)
+	check(sim.low(owl) and not sim.can_target(bear, owl), "a small flier's prey still can't")
+
+
+## So bears fighting a Dragon aren't helpless: they hurt it.
+func test_a_tank_hits_back_at_the_dragon() -> void:
+	var sim := _sim()
+	var dragons: Array = _ready_now(sim.spawn(1, "dragon", 8 * T, 8 * T))
+	var bears: Array = _ready_now(sim.spawn(0, "brown_bear", 8 * T, 11 * T))
+	var guard := 0
+	while guard < 15 * sim.tps and dragons.any(func(d): return d.alive) and bears.any(func(b): return b.alive):
+		sim.step()
+		guard += 1
+	check(bears.any(func(b): return b.hp < b.max_hp), "the dragon burns the bears")
+	check(dragons.any(func(d): return d.hp < d.max_hp), "and a bear hits back")
+
+
+## A side is stuck when it has animals left but none that can reach an
+## enemy (the reports count the fights that end that way).
+func test_a_side_with_nothing_that_can_reach() -> void:
+	var sim := _sim()
+	sim.spawn(1, "barn_owl", 8 * T, 6 * T)
+	sim.spawn(0, "brown_bear", 8 * T, 12 * T)
+	check(sim.none_can_reach(0), "bears under owls can't reach a thing")
+	check(not sim.none_can_reach(1), "the owls can")
+	sim.spawn(0, "gray_squirrel", 6 * T, 12 * T)
+	check(not sim.none_can_reach(0), "with a squirrel they can")
+
 
 
 func test_tank_destroyers_hit_tanks_hard() -> void:

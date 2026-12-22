@@ -254,6 +254,11 @@ var m_tilt := Vector2.ZERO
 ## drawn facing is turned off the fight's to breathe at its target, degrees.
 var _breathes := false
 var _aim_off := 0.0
+## A flier down low (it just struck an animal on the ground, and those who
+## catch low fliers can hit it: BattleSim.low): 1 while it is, eased, and it
+## flies that much lower (feel.json acting air_low_share).
+var _low_now := false
+var _low := 0.0
 ## How wide a 3D model's mouth is thrown open to breathe fire (0-1; its
 ## attack style's pose asks for it, eased in and out: styles breath_*).
 var m_gape := 0.0
@@ -455,6 +460,7 @@ func sync(f: BattleSim.Fighter, at: Vector2, dt: float, now: float) -> void:
 		_in_reach = f.target != null and f.target.alive and sim.in_range(f, f.target) and (sim.army == null or sim.army.has_slot(f, f.target)) \
 			and int(f.memory.get("scared_until", -1)) <= sim.tick and not BattleStyles.busy(sim, f)
 		_burrowing = bool(f.memory.get("burrowing", false))
+		_low_now = f.flying and sim.low(f)
 		var run := int(f.memory.get("run", 0))
 		if run > _last_run:
 			_intent = float(_tuning().walk_hold_seconds)
@@ -965,6 +971,8 @@ class Tune:
 	var air_bank_degrees := 0.0
 	var air_dive_rise_pixels := 0.0
 	var air_dive_drop_pixels := 0.0
+	var air_low_share := 0.0
+	var air_low_ease_seconds := 0.0
 	var victory_hop_pixels := 0.0
 	var victory_seconds := 0.0
 	var fling_seconds := 0.0
@@ -1082,6 +1090,8 @@ static func refresh_tuning() -> void:
 		t.air_bank_degrees = Feel.num("acting", "air_bank_degrees", 16.0)
 		t.air_dive_rise_pixels = Feel.num("acting", "air_dive_rise_pixels", 8.0)
 		t.air_dive_drop_pixels = Feel.num("acting", "air_dive_drop_pixels", 10.0)
+		t.air_low_share = Feel.num("acting", "air_low_share", 0.55)
+		t.air_low_ease_seconds = Feel.num("acting", "air_low_ease_seconds", 0.22)
 		t.victory_hop_pixels = Feel.num("acting", "victory_hop_pixels", 9.0)
 		t.victory_seconds = Feel.num("acting", "victory_seconds", 2.6)
 		t.fling_seconds = Feel.num("acting", "defeat_fling_seconds", 0.9)
@@ -1539,11 +1549,15 @@ func animate(dt: float, now: float) -> void:
 	# it passes over, not through, and sorts rightly); a sprite is lifted.
 	var altitude := 0.0
 	if air and defeat < 0.0:
+		# Down low after a strike at the ground (where Tank Destroyers can
+		# catch it), back up high once it's out of reach again.
+		_low = move_toward(_low, 1.0 if _low_now else 0.0, dt / maxf(0.01, float(t.air_low_ease_seconds)))
+		var height := float(t.air_height_tiles) * (1.0 - float(t.air_low_share) * Ease.in_out_sine(_low))
 		if modeled:
 			var ppu := maxf(1.0, field.field_scale() * 1000.0)
-			altitude = float(t.air_height_tiles) + air_px / ppu
+			altitude = height + air_px / ppu
 		else:
-			offset.y -= float(t.air_height_tiles) * field.field_scale() * 1000.0 * ModelStage.cos_down() + air_px
+			offset.y -= height * field.field_scale() * 1000.0 * ModelStage.cos_down() + air_px
 	if modeled and defeat < 0.0:
 		# However it squashes, stretches and hops, a 3D model never stands
 		# more than model_stretch_max taller than itself: the camera keeps

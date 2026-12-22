@@ -2,8 +2,9 @@ class_name BattleStyles
 extends RefCounted
 ## Every animal's own attack style (data/styles.json): something it does
 ## that fits the real animal, on top of its class's job (Tanks hold the
-## front, Tank Destroyers beat Tanks, Ranged beat Air, Air beats Tank
-## Destroyers, Specialists keep their trait). Called from BattleAbilities'
+## front, Tank Destroyers beat Tanks and catch fliers down low, Ranged beat
+## Air, Air beats those who can't reach it, Specialists keep their trait).
+## Called from BattleAbilities'
 ## hooks and from BattleSim; whole numbers only, like the rest of the fight.
 ## How each one looks: battle_field.gd (events) and fx/style_look.gd (poses
 ## and props on the animal).
